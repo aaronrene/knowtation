@@ -50,6 +50,25 @@ describe('landing Band B (Phase 2 easy start)', () => {
     assert.match(indexHtml, /\.band-b-step-marker\s*\{[^}]*font-size:\s*clamp\(/s);
   });
 
+  it('places the note map under the title and leaves the rest of the page in order', () => {
+    const title = indexHtml.indexOf('<h1 class="hero-title-main-only">');
+    const map = indexHtml.indexOf('id="home-note-map"');
+    const messages = indexHtml.indexOf('<div class="hero-messages">');
+    const rings = indexHtml.indexOf('<div class="landing-ecosystem"');
+    const bandB = indexHtml.indexOf('class="band-b-path wide"');
+    assert.ok(title !== -1 && map !== -1 && messages !== -1 && rings !== -1 && bandB !== -1);
+    assert.ok(title < map && map < messages && messages < rings && rings < bandB);
+    assert.match(indexHtml, /href="\/hub\/note-map\.css"/);
+    assert.match(indexHtml, /from '\/hub\/note-map\.mjs'/);
+    const sample = JSON.parse(readFileSync(join(root, 'web', 'assets', 'note-map-sample.json'), 'utf8'));
+    const domain = JSON.parse(readFileSync(join(root, 'web', 'assets', 'note-map-sample-domain.json'), 'utf8'));
+    assert.equal(sample.mode, 'explore');
+    assert.ok(sample.nodes.length > 10 && sample.edges.length > 10);
+    assert.equal(domain.nodes.some((node) => node.preview), true);
+    assert.equal(JSON.stringify(sample).includes('/Users/'), false);
+    assert.equal(JSON.stringify(domain).includes('/tmp/'), false);
+  });
+
   it('meta description mentions proposals and human approval', () => {
     assert.match(
       indexHtml,

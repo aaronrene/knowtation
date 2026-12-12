@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050505">
   <link rel="icon" href="/assets/favicon.png" type="image/png" sizes="32x32">
   <title>Knowtation Hub</title>
-  <link rel="stylesheet" href="hub.css?v=20260729g">
+  <link rel="stylesheet" href="hub.css?v=20261211f">
 </head>
 <body>
   <div id="app">
@@ -212,6 +212,7 @@
           <span class="toolbar-label">Browse</span>
           <button type="button" class="view-tab active" data-view="list">List</button>
           <button type="button" class="view-tab" data-view="calendar">Calendar</button>
+          <button type="button" class="view-tab" data-view="map">Map</button>
           <button type="button" class="view-tab hidden" data-view="graph" id="hub-view-graph" aria-hidden="true" tabindex="-1">Overview</button>
           <div class="browse-key-wrap">
             <details id="search-key-help" class="browse-toolbar-key-details">
@@ -373,6 +374,7 @@
           <div class="chart-box chart-wide"><canvas id="chart-timeline"></canvas></div>
           <p class="muted dashboard-footnote" id="dashboard-footnote"></p>
         </div>
+        <div id="notes-view-map" class="notes-view-panel hidden" aria-label="Note map"></div>
       </section>
       <section id="tab-activity" class="tab-panel hidden">
         <p class="muted"><strong>Activity</strong> lists proposal records (same data as Approve/Discard)—not semantic search hits. Vault <code>approvals/*.md</code> logs: open <strong>Vault</strong>, set content to <strong>Approval logs only</strong>, Apply filters or Search.</p>
@@ -2703,9 +2705,11 @@ knowtation propose --hub http://localhost:3333 --path inbox/idea.md --body "..."
     import * as HubListSort from './hub-list-sort.mjs';
     import * as HubIntegrationGuides from './hub-integration-guides.mjs';
     import * as HubShellIa from './hub-shell-ia.mjs';
+    import * as NoteMap from './note-map.mjs';
     globalThis.HubListSort = HubListSort;
     globalThis.HubIntegrationGuides = HubIntegrationGuides;
     globalThis.HubShellIa = HubShellIa;
+    globalThis.NoteMap = NoteMap;
   </script>
   <script type="module" src="hub-import-zip-shim.mjs?v=1"></script>
   <script defer src="hub.js?v=20260729g"></script>

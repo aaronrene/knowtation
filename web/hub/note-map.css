@@ -1,0 +1,95 @@
+/* Homepage picture. These rules match the note-map block in hub.css. */
+.home-note-map {
+  --muted: var(--text-muted);
+  text-align: left;
+  margin: 0.2rem auto 1.5rem;
+  max-width: 1080px;
+}
+.home-note-map button {
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.home-note-map .muse-row { display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; align-items: center; margin: 0 0 0.75rem; }
+.home-note-map .muse-toggle { display: inline-flex; padding: 0.2rem; border: 1px solid #1e3a5f; border-radius: 999px; background: #10243d; }
+.home-note-map .muse-toggle button { border: 0; background: transparent; color: #d7e3f4; border-radius: 999px; padding: 0.45rem 0.9rem; font-size: 0.95rem; }
+.home-note-map .muse-toggle button[aria-pressed="true"] { background: #163556; color: #fafafa; }
+.home-note-map .muse-toggle button[data-muse="1"]:hover,
+.home-note-map .muse-toggle button[data-muse="1"]:focus-visible,
+.home-note-map .muse-toggle button[data-muse="1"][aria-pressed="true"] {
+  background: linear-gradient(100deg, #4f8cff 0%, #7c5cff 48%, #c084fc 100%);
+  color: #fafafa;
+  font-weight: 700;
+}
+.home-note-map .color-key { margin: 0; color: #d7e3f4; }
+.home-note-map .color-key summary { cursor: pointer; color: #8ec5ff; }
+.home-note-map .color-key ul { margin: 0.45rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.28rem; }
+.home-note-map .note-map-hops,
+.home-note-map .note-map-atlas-field,
+.home-note-map .note-map-path-field,
+.home-note-map .note-map-controls label:has([data-control="mode"]),
+.home-note-map .note-map-controls label:has([data-control="filter"]),
+.home-note-map .note-map-controls label:has([data-control="tag"]) { display: none; }
+
+.note-map { display: grid; gap: 0.75rem; }
+.note-map-controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; }
+.note-map-controls label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.note-map-controls select,
+.note-map-controls input { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0.25rem 0.4rem; }
+.note-map-hops { display: flex; gap: 0.35rem; }
+.note-map-hops button[aria-pressed="true"] { border-color: var(--accent); }
+.note-map-stage { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: grab; touch-action: none; }
+.note-map-stage.is-panning { cursor: grabbing; }
+.note-map-stage:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note-map-zoom { display: flex; gap: 0.35rem; align-items: end; }
+.note-map-move-hint { position: absolute; left: 0.6rem; bottom: 0.4rem; margin: 0; font-size: 0.75rem; color: var(--muted); pointer-events: none; }
+.note-map-stage svg { width: 100%; height: auto; min-height: 320px; display: block; }
+.note-map-wide .note-map-stage svg { min-height: 460px; }
+.note-map[data-mode="explore"] .note-map-stage svg { min-height: 70vh; background: radial-gradient(circle at 50% 42%, #152a45 0%, #0a192f 68%); }
+.note-map[data-mode="explore"] .note-map-node { fill: var(--node-color, var(--surface)); }
+.note-map[data-mode="explore"] .note-map-line { stroke: var(--edge-color, var(--muted)); }
+.note-map[data-mode="explore"] .note-map-legend-sample line { stroke: var(--edge-color, var(--text)); }
+.note-map-ground { stroke: #3d5570; stroke-width: 1; fill: none; pointer-events: none; }
+.note-map-swatch { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--node-color, var(--text)); display: inline-block; }
+.note-map-read { display: grid; gap: 0.4rem; }
+.note-map-fold { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.note-map-fold summary { cursor: pointer; padding: 0.45rem 0.75rem; color: var(--text); font-weight: 600; }
+.note-map-fold-count { color: var(--muted); font-weight: 500; }
+.note-map-fold ol { max-height: 14rem; overflow: auto; margin: 0; padding: 0.15rem 0.75rem 0.6rem 1.7rem; }
+.note-map-fold p { margin: 0; padding: 0 0.75rem 0.6rem; }
+.note-map-node.is-dim, .note-map-line.is-dim, .note-map-label.is-dim { opacity: 0.14; }
+.note-map-line.is-hot { stroke-width: 2.25; }
+.note-map-hover:empty { display: none; }
+.note-map-node { fill: var(--surface); stroke: var(--text); stroke-width: 1.5; cursor: pointer; }
+.note-map-focus { stroke: var(--accent); stroke-width: 2.5; fill: var(--accent-soft); }
+.note-map-quiet { opacity: 0.45; }
+.note-map-unresolved { fill: none; stroke-dasharray: 3 3; cursor: default; }
+.note-map-node.is-selected { stroke-width: 3; }
+.note-map-preview { stroke-dasharray: 4 2; }
+.note-map-line { fill: none; stroke: var(--muted); stroke-width: 1.25; }
+.note-map-ring { fill: none; stroke: var(--border); stroke-width: 1; }
+.note-map-ring-label, .note-map-label, .note-map-meaning { fill: var(--text); font-size: 11px; font-family: system-ui, sans-serif; text-anchor: middle; }
+.note-map-label[hidden] { display: none; }
+.note-map-meaning { font-size: 9px; fill: var(--muted); }
+.note-map marker path { fill: var(--muted); }
+.note-map-legend { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; list-style: none; padding: 0; margin: 0; }
+.note-map-legend-item { display: flex; align-items: center; gap: 0.4rem; color: var(--text); }
+.note-map-legend-sample { width: 2.4rem; height: 0.9rem; min-height: 0; max-height: 0.9rem; display: block; overflow: hidden; background: none; flex: 0 0 auto; }
+.note-map-legend-sample line, .note-map-legend-sample path { stroke: var(--text); fill: var(--text); }
+.note-map-legend-unresolved { fill: none; stroke: var(--text); stroke-dasharray: 2 2; }
+.note-map-legend-sample-name { color: var(--muted); font-size: 0.8rem; }
+.note-map-panel p, .note-map-read p { margin: 0.25rem 0; }
+.note-map-list, .note-map-impact, .note-map-hubs { margin: 0.25rem 0 0.75rem; padding-left: 1.2rem; }
+.note-map.is-recentering .note-map-node,
+.note-map.is-recentering .note-map-line,
+.note-map.is-recentering .note-map-label {
+  transition: cx 280ms ease, cy 280ms ease, x 280ms ease, y 280ms ease, x1 280ms ease, y1 280ms ease, x2 280ms ease, y2 280ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-map.is-recentering .note-map-node,
+  .note-map.is-recentering .note-map-line,
+  .note-map.is-recentering .note-map-label { transition: none; }
+}

@@ -223,6 +223,8 @@
   }
 
   function getActiveNotesView() {
+    const map = el('notes-view-map');
+    if (map && !map.classList.contains('hidden')) return 'map';
     const graph = el('notes-view-graph');
     if (graph && !graph.classList.contains('hidden')) return 'graph';
     const cal = el('notes-view-calendar');
@@ -4104,13 +4106,41 @@
     updateEmptyVaultStripVisibility();
   });
 
+  let mapRequest = { hops: '1', mode: 'neighborhood', motion: 'still' };
+
+  async function renderVaultMap(patch) {
+    const root = el('notes-view-map');
+    if (!root || !globalThis.NoteMap) return;
+    mapRequest = { ...mapRequest, ...(patch || {}) };
+    if (!mapRequest.focus && currentNotePathForCopy) mapRequest.focus = currentNotePathForCopy;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(mapRequest)) {
+      if (value) params.set(key, String(value));
+    }
+    root.setAttribute('aria-busy', 'true');
+    try {
+      const model = await api('/api/v1/notes/map?' + params.toString());
+      if (mapRequest.motion === 'recenter') model.motion = 'recenter';
+      globalThis.NoteMap.renderNoteMap(root, model, {
+        onChange(next) { void renderVaultMap(next); },
+      });
+    } catch (e) {
+      root.innerHTML = '<p class="muted">' + escapeHtml(e.message || 'The note map could not be built.') + '</p>';
+    } finally {
+      root.removeAttribute('aria-busy');
+    }
+  }
+
   function switchNotesView(view) {
     document.querySelectorAll('.view-tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
     el('notes-view-list').classList.toggle('hidden', view !== 'list');
     el('notes-view-calendar').classList.toggle('hidden', view !== 'calendar');
     el('notes-view-graph').classList.toggle('hidden', view !== 'graph');
+    const mapPanel = el('notes-view-map');
+    if (mapPanel) mapPanel.classList.toggle('hidden', view !== 'map');
     if (view === 'calendar') renderCalendar();
     if (view === 'graph') { renderDashboard(); refreshConsolidationCard(); }
+    if (view === 'map') void renderVaultMap();
     syncHubRailChrome(getActiveHubMainTab());
     syncModeToolbars(getActiveHubMainTab());
   }
@@ -10297,6 +10327,7 @@
     closeCreateModal();
     clearReviewSplitPosition();
     currentNotePathForCopy = path;
+    if (getActiveNotesView() === 'map') void renderVaultMap({ focus: path, motion: 'recenter' });
     currentOpenNote = null;
     const panel = el('detail-panel');
     panel.classList.remove('detail-panel-proposal-wide');

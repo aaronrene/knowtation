@@ -156,12 +156,12 @@ export function hubCriticalDataTabs() {
 }
 
 /**
- * Resolve notes browse sub-view (list | calendar | graph/Insights).
+ * Resolve notes browse sub-view (list | calendar | graph/Insights | map).
  * @param {unknown} view
- * @returns {'list'|'calendar'|'graph'}
+ * @returns {'list'|'calendar'|'graph'|'map'}
  */
 export function normalizeNotesView(view) {
-  if (view === 'calendar' || view === 'graph') return view;
+  if (view === 'calendar' || view === 'graph' || view === 'map') return view;
   return 'list';
 }
 

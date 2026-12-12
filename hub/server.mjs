@@ -33,6 +33,7 @@ import {
   listVaultFolderOptions,
 } from '../lib/vault.mjs';
 import { buildNoteOutline } from '../lib/note-outline.mjs';
+import { VaultBoundaryError, loadVaultPicture } from '../lib/note-neighborhood.mjs';
 import { buildDocumentTree } from '../lib/document-tree.mjs';
 import { readSectionSource } from '../lib/section-source-note.mjs';
 import { writeNote, deleteNote, deleteNotesByPrefix } from '../lib/write.mjs';
@@ -2765,6 +2766,38 @@ app.get('/api/v1/notes', parseQueryBounds, (req, res) => {
     res.json(out);
   } catch (e) {
     res.status(500).json({ error: e.message, code: 'RUNTIME_ERROR' });
+  }
+});
+
+// GET /api/v1/notes/map — one vault's note picture. Registered before /:path.
+app.get('/api/v1/notes/map', async (req, res) => {
+  try {
+    const model = await loadVaultPicture(
+      { vaultId: req.vault_id || 'default', vaultPath: req.vaultPath, ignore: config.ignore },
+      req.query,
+      {
+        findMeaning: async (text, vaultId, vaultPath) => {
+          const found = await runSearch(
+            text,
+            { limit: 8, fields: 'path', vault_id: vaultId },
+            { ...config, vault_path: vaultPath },
+          );
+          return (found.results || []).map((hit) => hit.path);
+        },
+      },
+    );
+    res.json(model);
+  } catch (e) {
+    if (e instanceof VaultBoundaryError || e?.code === 'one_vault') {
+      return res.status(400).json({
+        error: 'A picture is one vault.',
+        code: 'one_vault',
+        nodes: [],
+        edges: [],
+        list: [],
+      });
+    }
+    res.status(500).json({ error: 'The note map could not be built.', code: 'RUNTIME_ERROR' });
   }
 });
 

@@ -1475,6 +1475,7 @@
       fill: currentColor;
     }
   </style>
+  <link rel="stylesheet" href="/hub/note-map.css">
 </head>
 <body>
   <header class="landing-header">
@@ -1503,6 +1504,23 @@
     <header class="hero">
       <h1 class="hero-title-main-only">Knowtation</h1>
       <p class="hero-brand-sub"><span class="hero-brand-sub-accent">Your notes, become known.</span> One place for you and your agents.</p>
+      <div class="home-note-map" id="home-note-map">
+        <div class="muse-row">
+          <div class="muse-toggle" role="group" aria-label="How deep the connections go">
+            <button type="button" data-muse="0" aria-pressed="true">Vault notes</button>
+            <button type="button" id="muse" data-muse="1" aria-pressed="false">Muse connections</button>
+          </div>
+          <details class="color-key">
+            <summary>What the lines and colors mean</summary>
+            <ul>
+              <li>Wiki link, markdown link, follows, summarizes, and causal chain are the lines.</li>
+              <li>Colors are the projects on the notes. This sample uses Charts, Roads, Rooms, Sources, and History.</li>
+              <li>Muse connections draws Community, Event, Persona, Place, and Topic from the domain plan. It is not connected to Muse or MuseHub yet.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="home-map"></div>
+      </div>
       <div class="hero-messages">
         <p>Precise retrieval - faster answers - lower token cost</p>
         <p>Narrow search first - then discover insights</p>
@@ -2310,6 +2328,28 @@
     </div>
   </footer>
 
+  <script type="module">
+    import { renderNoteMap } from '/hub/note-map.mjs';
+    const slot = document.querySelector('#home-note-map');
+    const map = document.querySelector('#home-map');
+    const muse = slot && slot.querySelector('#muse');
+    if (map && muse) {
+      const [vaultPicture, domainPicture] = await Promise.all([
+        fetch('/assets/note-map-sample.json').then((response) => response.json()),
+        fetch('/assets/note-map-sample-domain.json').then((response) => response.json()),
+      ]);
+      const draw = () => renderNoteMap(map, muse.getAttribute('aria-pressed') === 'true' ? domainPicture : vaultPicture);
+      slot.querySelectorAll('[data-muse]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const on = button.dataset.muse === '1';
+          slot.querySelector('[data-muse="0"]').setAttribute('aria-pressed', on ? 'false' : 'true');
+          muse.setAttribute('aria-pressed', on ? 'true' : 'false');
+          draw();
+        });
+      });
+      draw();
+    }
+  </script>
   <script>
   (function () {
     var key = 'knowtation-theme';
