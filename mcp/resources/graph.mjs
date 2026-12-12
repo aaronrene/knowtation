@@ -3,16 +3,14 @@
  */
 
 import { listMarkdownFiles, readNote, normalizeSlug } from '../../lib/vault.mjs';
+import { buildFrontmatterLinks, buildNoteLinks } from '../../lib/note-links.mjs';
 import { MCP_RESOURCE_PAGE_SIZE } from './pagination.mjs';
-
-const WIKILINK = /\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g;
 
 /**
  * @param {import('../../lib/config.mjs').loadConfig extends () => infer R ? R : never} config
  */
 export function buildKnowledgeGraph(config) {
   const paths = listMarkdownFiles(config.vault_path, { ignore: config.ignore });
-  const pathSet = new Set(paths.map((p) => p.replace(/\\/g, '/')));
   const allNotes = [];
 
   for (const p of paths) {
@@ -28,43 +26,7 @@ export function buildKnowledgeGraph(config) {
     project: note.project ?? null,
   }));
 
-  const edges = [];
-  const byBasename = new Map();
-  for (const n of allNotes) {
-    const rel = n.path.replace(/\\/g, '/');
-    const base = rel.replace(/\.md$/i, '').split('/').pop();
-    if (base) byBasename.set(base.toLowerCase(), rel);
-  }
-
-  for (const note of allNotes) {
-    const rel = note.path.replace(/\\/g, '/');
-
-    const follows = note.frontmatter?.follows;
-    if (follows) {
-      const target = String(follows).replace(/\\/g, '/');
-      const to = pathSet.has(target) ? target : pathSet.has(`${target}.md`) ? `${target}.md` : null;
-      if (to) edges.push({ from: rel, to, type: 'follows' });
-    }
-
-    const summarizes = note.frontmatter?.summarizes;
-    if (summarizes) {
-      const target = String(summarizes).replace(/\\/g, '/');
-      const to = pathSet.has(target) ? target : pathSet.has(`${target}.md`) ? `${target}.md` : null;
-      if (to) edges.push({ from: rel, to, type: 'summarizes' });
-    }
-
-    let m;
-    const body = note.body || '';
-    WIKILINK.lastIndex = 0;
-    while ((m = WIKILINK.exec(body)) !== null) {
-      const raw = m[1].trim();
-      const targetBase = raw.replace(/\.md$/i, '').split('/').pop().toLowerCase();
-      const resolved = byBasename.get(targetBase);
-      if (resolved && resolved !== rel) {
-        edges.push({ from: rel, to: resolved, type: 'wikilink' });
-      }
-    }
-  }
+  const edges = buildNoteLinks(allNotes).concat(buildFrontmatterLinks(allNotes));
 
   const byChain = new Map();
   for (const note of allNotes) {
