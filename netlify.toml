@@ -1,4 +1,5 @@
-# Knowtation: gateway runs as a Netlify serverless function; static site is on 4Everland.
+# Knowtation API gateway. The public homepage is a separate Netlify site,
+# knowtation-frontend, configured by deploy/frontend/netlify.toml (publish = web).
 [build]
   command = "npm install && node scripts/netlify-redirects.mjs && cd hub/gateway && npm ci && cd ../bridge && npm ci"
   functions = "netlify/functions"

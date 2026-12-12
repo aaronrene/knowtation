@@ -1,0 +1,31 @@
+# Homepage security headers for the knowtation-frontend site.
+# The map script hash must match the inline module in web/index.html.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=300
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cache-Control: no-cache
+
+/
+  Content-Security-Policy: default-src 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; script-src 'self' 'sha256-dwCF+qIOdXgXNVXpMJrQnMfhzbQSPcU3ONoWtTsfSIE=' 'sha256-RSv2LRXpsP4uZRhHzJqB8svUjojztz0oYTNVfcrN8jQ=' 'sha256-9hWp2yIc4RQEm2F2wN/kz63bAHN2w/Z7erNe5T1LlhY='; script-src-attr 'none'; style-src 'self' 'sha256-gZKv+xYeKTOuCzpShe0AVTEW2eZx0MgPP4TgEhxq3y0='; style-src-attr 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com; connect-src 'self'; font-src 'self'
+  Referrer-Policy: strict-origin
+
+/index.html
+  Content-Security-Policy: default-src 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; script-src 'self' 'sha256-dwCF+qIOdXgXNVXpMJrQnMfhzbQSPcU3ONoWtTsfSIE=' 'sha256-RSv2LRXpsP4uZRhHzJqB8svUjojztz0oYTNVfcrN8jQ=' 'sha256-9hWp2yIc4RQEm2F2wN/kz63bAHN2w/Z7erNe5T1LlhY='; script-src-attr 'none'; style-src 'self' 'sha256-gZKv+xYeKTOuCzpShe0AVTEW2eZx0MgPP4TgEhxq3y0='; style-src-attr 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com; connect-src 'self'; font-src 'self'
+  Referrer-Policy: strict-origin
+
+/hub
+  Content-Security-Policy: default-src 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js https://cdn.jsdelivr.net/npm/@jaames/iro@5.5.2/dist/iro.min.js https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'sha256-I+F9YCwdHPc2SJPr5aRbPEg7YPlEDv6qrQjiTCeEpso='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://api.knowtation.store; font-src 'self'; frame-src 'none'
+  Referrer-Policy: no-referrer
+
+/hub/*
+  Content-Security-Policy: default-src 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js https://cdn.jsdelivr.net/npm/@jaames/iro@5.5.2/dist/iro.min.js https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'sha256-I+F9YCwdHPc2SJPr5aRbPEg7YPlEDv6qrQjiTCeEpso='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://api.knowtation.store; font-src 'self'; frame-src 'none'
+  Referrer-Policy: no-referrer
+
+/assets/*
+  Referrer-Policy: no-referrer
+
+/README.md
+  Referrer-Policy: no-referrer
+
