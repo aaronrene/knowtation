@@ -1,0 +1,12 @@
+# Homepage Netlify site: knowtation.store and frontend.knowtation.store.
+# Site name: knowtation-frontend.
+#
+# In Netlify, set Package directory to deploy/frontend and leave Base directory
+# empty. The paths below are relative to the repository root. This site publishes
+# the static web/ folder. It does not install or build the API.
+[build]
+  command = "echo knowtation-frontend publishes web/"
+  publish = "web"
+
+[build.environment]
+  NODE_VERSION = "20"
