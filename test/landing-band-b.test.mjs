@@ -64,7 +64,14 @@ describe('landing Band B (Phase 2 easy start)', () => {
     const domain = JSON.parse(readFileSync(join(root, 'web', 'assets', 'note-map-sample-domain.json'), 'utf8'));
     assert.equal(sample.mode, 'explore');
     assert.ok(sample.nodes.length > 10 && sample.edges.length > 10);
-    assert.equal(domain.nodes.some((node) => node.preview), true);
+    assert.equal(domain.nodes.filter((node) => node.preview).length, 10);
+    const counts = {};
+    for (const edge of sample.edges) counts[edge.type] = (counts[edge.type] || 0) + 1;
+    for (const type of ['wikilink', 'markdown', 'follows', 'summarizes', 'causal_chain']) {
+      assert.ok(counts[type] >= 4, `${type} has ${counts[type] || 0}`);
+    }
+    assert.ok(counts.wikilink / sample.edges.length < 0.5);
+    assert.ok(domain.list.some((sentence) => sentence.includes('Book circle')));
     assert.equal(JSON.stringify(sample).includes('/Users/'), false);
     assert.equal(JSON.stringify(domain).includes('/tmp/'), false);
   });

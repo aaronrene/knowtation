@@ -181,6 +181,28 @@ export function getProposal(dataDir, id) {
  */
 export function createProposal(dataDir, input) {
   const all = loadProposals(dataDir);
+  const vaultId = typeof input.vault_id === 'string' && input.vault_id.trim() ? input.vault_id.trim() : 'default';
+  const source = normalizeSource(input.source);
+  const idempotencyKey =
+    typeof input.idempotency_key === 'string' ? input.idempotency_key.trim().slice(0, 128) : '';
+  const pathValue = typeof input.path === 'string' ? input.path : '';
+  const bodyValue = input.body ?? '';
+  const baseValue = input.base_state_id != null ? String(input.base_state_id) : '';
+  const intentValue = input.intent != null ? String(input.intent) : '';
+  if (source === 'note_map') {
+    const author = typeof input.proposed_by === 'string' ? input.proposed_by.trim() : '';
+    const existing = all.find((row) => {
+      if (!row || row.status !== 'proposed' || row.source !== 'note_map') return false;
+      if ((row.vault_id || 'default') !== vaultId) return false;
+      if (String(row.proposed_by || '') !== author) return false;
+      if (idempotencyKey || row.idempotency_key) return row.idempotency_key === idempotencyKey;
+      return row.path === pathValue
+        && (row.body || '') === bodyValue
+        && String(row.base_state_id || '') === baseValue
+        && String(row.intent || '') === intentValue;
+    });
+    if (existing) return existing;
+  }
   const now = new Date().toISOString();
   const proposedBy =
     typeof input.proposed_by === 'string' && input.proposed_by.trim() ? input.proposed_by.trim() : undefined;
@@ -205,14 +227,15 @@ export function createProposal(dataDir, input) {
     proposal_id: randomUUID(),
     path: input.path || `inbox/proposal-${Date.now()}.md`,
     status: 'proposed',
-    vault_id: typeof input.vault_id === 'string' && input.vault_id.trim() ? input.vault_id.trim() : 'default',
+    vault_id: vaultId,
     intent: input.intent ?? undefined,
     base_state_id: input.base_state_id ?? undefined,
     external_ref: ext || undefined,
     body: input.body ?? '',
     frontmatter: input.frontmatter ?? {},
     labels: normalizeLabels(input.labels),
-    source: normalizeSource(input.source),
+    source,
+    ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
     suggested_labels: [],
     assistant_notes: undefined,
     assistant_model: undefined,
