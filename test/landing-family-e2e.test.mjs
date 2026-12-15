@@ -30,7 +30,7 @@ describe('landing family page (e2e)', () => {
       assert.equal(res.status, 200);
       const body = await res.text();
       assert.match(body, /Structured memory for humans and agents/);
-      assert.match(body, /class="hero-value-fold-triangle"/);
+      assert.equal(/class="hero-value-fold-triangle"/.test(body), false);
       assert.match(body, /class="hero-value-fold-chevron"/);
       assert.match(body, /Ourware/);
       assert.match(body, /https:\/\/ourware\.org/);

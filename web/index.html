@@ -696,26 +696,6 @@
     .hero-value-fold[open] .hero-value-fold-chevron {
       transform: rotate(-180deg);
     }
-    .hero-value-fold-triangle {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.28rem;
-      margin-top: 0.4rem;
-      width: 100%;
-    }
-    .hero-value-fold-triangle span {
-      display: block;
-      height: 2px;
-      border-radius: 1px;
-      background: #4da3ff;
-    }
-    html[data-theme="light"] .hero-value-fold-triangle span {
-      background: #0969da;
-    }
-    .hero-value-fold-triangle span:nth-child(1) { width: 8.25rem; }
-    .hero-value-fold-triangle span:nth-child(2) { width: 5.15rem; }
-    .hero-value-fold-triangle span:nth-child(3) { width: 2.35rem; }
     .feature-highlights {
       padding: 2.5rem 0 2.75rem;
       border-top: 1px solid var(--border);
@@ -1566,11 +1546,6 @@
             <span class="flow-intro-title structured-memory-heading hero-value-fold-heading-text">Structured memory for humans and agents</span>
             <span class="hero-value-fold-chevron" aria-hidden="true">▾</span>
           </span>
-          <span class="hero-value-fold-triangle" aria-hidden="true">
-            <span></span>
-            <span></span>
-            <span></span>
-          </span>
         </summary>
         <div class="hero-value-fold-body value-pitch-inner">
           <p class="value-pitch-lead">
@@ -1845,47 +1820,35 @@
         <p class="brain-grow-show__kicker">Many Ways to Grow</p>
         <div class="brain-grow-show__stack" aria-live="polite" aria-atomic="true">
           <div class="brain-grow-show__slide is-active">
-            <img src="/assets/thebrain-show/models-lineup-sensors.webp" width="1536" height="1024" alt="Four theBRAIN models in a ladder lineup with side sensors and docks">
+            <img src="/assets/thebrain-show/tech-exploded-dual-cam.webp" width="1152" height="864" alt="Exploded view of the approved shell with the camera pair and round mic array">
           </div>
           <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/tech-exploded-dual-cam.webp" width="1536" height="1024" alt="Exploded view of theBRAIN internals with dual cameras and round mic array">
+            <img src="/assets/thebrain-show/privacy-local-desk.webp" width="1152" height="864" alt="Person working at a desk with the approved shell nearby">
           </div>
           <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/privacy-local-desk.webp" width="1536" height="1024" alt="Person working at a desk with a personal theBRAIN unit nearby">
+            <img src="/assets/thebrain-show/tech-sensor-addons.webp" width="1152" height="864" alt="Approved shell with optional climate, GPS, and vision sensor add-ons">
           </div>
           <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/models-movable-vision-coverage.webp" width="1600" height="900" alt="theBRAIN vision coverage plate showing movable camera dock positions">
+            <img src="/assets/thebrain-show/privacy-team-posture.webp" width="1280" height="720" alt="Team collaborating near a shared theBRAIN unit with visible consent posture">
           </div>
           <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/tech-sensor-addons.webp" width="1536" height="1024" alt="theBRAIN with optional climate, GPS, and slim vision sensor add-ons">
+            <img src="/assets/thebrain-show/tech-exploded-internals.webp" width="1152" height="864" alt="Exploded internals showing the approved shell, Raspberry Pi stack, and UPS">
           </div>
           <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/privacy-team-posture.webp" width="1536" height="1024" alt="Team collaborating near a shared theBRAIN unit with visible consent posture">
+            <img src="/assets/thebrain-show/usecase-adult-second-brain.webp" width="1280" height="720" alt="Adult at home with the approved shell as a personal second brain">
           </div>
           <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/tech-exploded-internals.webp" width="1536" height="1024" alt="Exploded internals of theBRAIN showing Raspberry Pi stack and UPS">
-          </div>
-          <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/usecase-adult-second-brain.webp" width="1536" height="1024" alt="Adult using a theBRAIN unit as a personal second brain at home">
-          </div>
-          <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/models-brain-pro-max-omni.webp" width="1536" height="1024" alt="BRAIN PRO MAX OMNI product shells showing the shared form factor">
-          </div>
-          <div class="brain-grow-show__slide">
-            <img src="/assets/thebrain-show/privacy-shared-room.webp" width="1536" height="1024" alt="People in a shared room with a theBRAIN unit as group presence">
+            <img src="/assets/thebrain-show/privacy-shared-room.webp" width="1280" height="720" alt="People in a shared room with a theBRAIN unit as group presence">
           </div>
         </div>
-        <p class="brain-grow-show__caption"><strong>BRAIN → PRO → MAX → OMNI</strong></p>
+        <p class="brain-grow-show__caption"><strong>Dual cameras &amp; mic array</strong></p>
         <div class="brain-grow-show__dots" role="tablist" aria-label="theBRAIN Many Ways to Grow slides">
-          <button type="button" class="brain-grow-show__dot" aria-label="BRAIN → PRO → MAX → OMNI" aria-current="true"></button>
-          <button type="button" class="brain-grow-show__dot" aria-label="Dual cameras &amp; mic array"></button>
+          <button type="button" class="brain-grow-show__dot" aria-label="Dual cameras &amp; mic array" aria-current="true"></button>
           <button type="button" class="brain-grow-show__dot" aria-label="Private at the desk"></button>
-          <button type="button" class="brain-grow-show__dot" aria-label="Movable vision docks"></button>
           <button type="button" class="brain-grow-show__dot" aria-label="Sensors &amp; side docks"></button>
           <button type="button" class="brain-grow-show__dot" aria-label="Team in the room"></button>
           <button type="button" class="brain-grow-show__dot" aria-label="Pi 5 stack inside"></button>
           <button type="button" class="brain-grow-show__dot" aria-label="Everyday companion"></button>
-          <button type="button" class="brain-grow-show__dot" aria-label="One shell, four tiers"></button>
           <button type="button" class="brain-grow-show__dot" aria-label="Shared space intelligence"></button>
         </div>
       </div>
