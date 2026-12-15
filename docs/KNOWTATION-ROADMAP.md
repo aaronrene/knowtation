@@ -7,10 +7,9 @@ This tip adds `scripts/muse-bridge-git-export.py` (SIGPIPE ignored) and wires
 `muse-bridge-deploy.sh` to it; export also excludes `.cursor/hooks.json` and
 `.cursor/hooks/**`. Encryption tip **V** untouched. KD-P1 R1 remains **FINDINGS**.
 
-**THE ONE NEXT STEP (Knowtation-owned)** · **Model: Operator + Auto**
+**THE ONE NEXT STEP (Knowtation-owned)** · **Model: Operator**
 
-Await the operator’s Tier 3 decision on landing `task/note-map-colors`. The local look was accepted 2026-12-14. Do not build more map features.
-**NOTE-MAP-OPEN-b is DONE** on the feature branch after [independent review round 4](./reviews/2026-12-14-note-map-open-b-isr-round4-pass.md). KD-P1 stays parked at FINDINGS.
+**NOTE-MAP-OPEN-b LANDED** 2026-12-14 — Muse `main` `sha256:c3d33abf…` → muse-mirror [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`. Evidence: [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md). Do not build more map features. KD-P1 stays parked at FINDINGS. No Knowtation-owned startable build — product order lives on Scooling (`ok -C ~/scooling next`).
 
 ---
 
@@ -46,7 +45,7 @@ then **`{step}b` (Auto)** in `docs/KNOWTATION-OVERSEER-HANDOVER.md`. Every next-
 | **Product API** | `api.knowtation.store` live · MCP `https://mcp.knowtation.store/mcp` · Calendar 1D live · Hub OAuth = Google + GitHub + **Apple exchange live** |
 | **Apple / T15** | **KN-APPLE land + Operator T1 DONE** — [KN #295](https://github.com/aaronrene/knowtation/pull/295) `@c2a77b1`. |
 | **Product order (Scooling)** | Scooling PRIMARY moved **off** the Gabriel wait to row **42 SC-BRAIN-LIVE-1a** (theBRAIN auth seam). Rows 32 + 34 **LANDED** ([SC #355](https://github.com/aaronrene/scooling/pull/355) `@fc2ad70f`). Gabriel rows 30/31 held in background. RHF retail 21–27 **DONE**. |
-| **THE ONE NEXT STEP** | **Model: Operator + Auto** · Await the Tier 3 landing decision for the completed note-map branch. See the [handover NEXT](./KNOWTATION-OVERSEER-HANDOVER.md). |
+| **THE ONE NEXT STEP** | **Model: Operator** · NOTE-MAP-OPEN-b **LANDED** ([PR #329](https://github.com/aaronrene/knowtation/pull/329)). No Knowtation-owned startable build. See the [handover NEXT](./KNOWTATION-OVERSEER-HANDOVER.md). |
 | **Only Knowtation-owned item** | **SEC-KN-P6-ROTATE-b R4–R5** — needs a ≥24h quiet window. This is the **same item** as Scooling ROADMAP row **38**; do not track it as two. |
 | **Queued on Gabriel** | **CODEX-HUB-FLOW-PROPOSAL** — blocked behind Scooling row 31 (MuseHub #152). Not startable. |
 | **Known footprint deviation** | Intentional `MUSE-BRIDGE-WORKFLOW.md` / `muse-bridge-deploy.sh` preserve — do not "repair" by kit re-sync |
@@ -122,7 +121,7 @@ review-before-write. Expect a Knowtation row only when that seam is reached.
 | **CODEX-HUB-GRANT-UI** | **Thinking → Auto** | **SUPERSEDED by passed RHF freeze** | Personal server renewal and Settings eligibility are specified by RHF-b; generic mint remains privileged. |
 | **CODEX-HUB-FLOW-PROPOSAL** | **Thinking → Auto** | **QUEUED** | Codex Flow/Path output is a proposal only (Scooling row 31). Never silent apply. |
 | **NOTE-MAP-OPEN-a** | **Thinking** | **DONE 2026-12-12** | Freeze review round 3 **pass**. Artifact [`docs/NOTE-MAP-OPEN-FREEZE.md`](./NOTE-MAP-OPEN-FREEZE.md), digest `sha256:247f31b92227597695b5cf326815e734cfd7602230e6d9a4dab559c46db93f35`. Three slices specified. No code. |
-| **NOTE-MAP-OPEN-b** | **Auto** | **DONE 2026-12-14** on `task/note-map-colors` | Slices 1–3 cover the note reader and neighborhood, walking and expanding, missing-note proposals and Mermaid export. Independent round 4 closed the round-3 findings against Muse `8d5425a7`. Layout fix `6b455151` spaces missing-link marks. The local look accepted the spacing. Dashed squares stay non-notes. Explore is the whole-vault saved-note view. Homepage and Hub share one drawing file, so land is one branch. The map frame fits one window, and the saved-note name opens the note. The sentences sit beside the picture. A second note keeps its name and draws the path. Open is the accent button at the top of the writing, and the filled circle opens the note. A long PDF extract becomes paragraphs in the preview. The operator accepted that local look on 2026-12-14. Focused tests passed 54/54, and PDF preview tests passed 7/7. |
+| **NOTE-MAP-OPEN-b** | **Auto** | **DONE + LANDED 2026-12-14** — Muse `main` `sha256:c3d33abf…` → [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`; land evidence [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md) | Slices 1–3 cover the note reader and neighborhood, walking and expanding, missing-note proposals and Mermaid export. Independent round 4 closed the round-3 findings against Muse `8d5425a7`. Layout fix `6b455151` spaces missing-link marks. The local look accepted the spacing. Dashed squares stay non-notes. Explore is the whole-vault saved-note view. Homepage and Hub share one drawing file, so land is one branch. The map frame fits one window, and the saved-note name opens the note. The sentences sit beside the picture. A second note keeps its name and draws the path. Open is the accent button at the top of the writing, and the filled circle opens the note. A long PDF extract becomes paragraphs in the preview. The operator accepted that local look on 2026-12-14. Focused tests passed 54/54, and PDF preview tests passed 7/7. CI pin fix-forward aligned SectionSource `hub.js`/`hub.css` cache-bust pins to `20261214c`. |
 
 > **Hub UI redesign** is a **separate lane** — see [`HUB-UI-ROADMAP.md`](./HUB-UI-ROADMAP.md) + [`HUB-UI-HANDOVER.md`](./HUB-UI-HANDOVER.md). It must not alter this board's product NEXT. (HUB-DASH-IA landed 2026-07-31 via muse-mirror PR #286.)
 
