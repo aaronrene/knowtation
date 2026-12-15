@@ -2,8 +2,22 @@
 .home-note-map {
   --muted: var(--text-muted);
   text-align: left;
-  margin: 0.2rem auto 1.5rem;
+  width: 100%;
   max-width: 1080px;
+  margin: 0.2rem auto 1.5rem;
+  box-sizing: border-box;
+}
+/* Sample only: map is the hero. Hub keeps writing beside the picture. */
+.home-note-map .note-map-body {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "stage"
+    "copy";
+}
+.home-note-map .note-map-stage { grid-area: stage; }
+.home-note-map .note-map-copy {
+  grid-area: copy;
+  max-height: none;
 }
 .home-note-map button {
   cursor: pointer;
