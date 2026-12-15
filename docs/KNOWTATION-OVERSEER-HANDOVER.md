@@ -1,6 +1,6 @@
-**NOTE-MAP-OPEN-b is DONE on `task/note-map-colors` · local look accepted · 2026-12-14**
+**NOTE-MAP-OPEN-b LANDED 2026-12-14** · Muse `main` `sha256:c3d33abf…` · GitHub [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`
 
-Independent review round 4 passed against Muse `8d5425a7`. The operator accepted the local map on 2026-12-14: the Open button, the circle, the side writing, and the PDF preview. Do not build more map features. The next step is one explicit Tier 3 authorization to land the branch. [Independent review](./reviews/2026-12-14-note-map-open-b-isr-round4-pass.md)
+Operator authorized landing `task/note-map-colors`. Independent review round 4 + local look stand. Do not build more map features. Land evidence: [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md).
 
 ---
 
@@ -28,54 +28,41 @@ roadmap, no freeze review, and no build-verification gate.
 21–27 **DONE** on Scooling. Do **not** re-run RHF-e as PRIMARY. *(These are doc-sourced from the
 2026-08-29/30 probes; not re-verified 2026-09-05.)*
 
-**Scooling product order wins:** Scooling PRIMARY is **BV + land the OAuth callback submit-loop
-fix, then Chrome Incognito re-smoke** (**Operator + Auto**) — tip
-`fix/hosted-oauth-callback-submit-loop-2026-09-07`, seven-tier 31/31, authority
-"ROADMAP (post 45-AUTH)". Auth / pair / embed already granted. **45-PARENTAL-a/b DONE** and
-**45-AUTH DONE** (2026-09-05/06). Gabriel rows 30/31 stay held. Do **not** paste row
-42 / 43 / 44 / 45-PARENTAL / 45-AUTH — those shipped. Paste from **Scooling**
-(`ok -C ~/scooling next`).
+**Scooling product order wins:** Paste from **Scooling** (`ok -C ~/scooling next`). Knowtation has no
+startable owned build after NOTE-MAP-OPEN-b land. Gabriel rows 30/31 stay held unless Scooling says
+otherwise.
 
 ---
 
 <!-- overseer:next role=primary lane=product status=live -->
-## NEXT SESSION — Await explicit Tier 3 authorization to land
+## NEXT SESSION — No Knowtation-owned startable build
 
-**Model: Operator + Auto** · 2026-12-14
+**Model: Operator** · 2026-12-14
 
-The [roadmap](./KNOWTATION-ROADMAP.md) records slices 1–3 as DONE on the feature branch. The operator accepted the local look on 2026-12-14. Do not build more map features. Land only after the operator writes “I authorize landing task/note-map-colors” in that session. Homepage and Hub share `web/hub/note-map.mjs`, so land is one branch. Round 4 does not cover the visual fixes after Muse `8d5425a7`. The local look is the acceptance of those fixes. Do not open a new review unless the operator asks. KD-P1 stays parked.
+NOTE-MAP-OPEN-b is **LANDED** ([PR #329](https://github.com/aaronrene/knowtation/pull/329)). Do not build more map features. Do not open a new map review unless the operator asks. KD-P1 stays parked at FINDINGS. Product sequencing belongs on Scooling.
 
 ### Paste-ready prompt
 
 ```text
-Model: Operator + Auto
+Model: Operator
 Repo: /Users/aaronrenecarvajal/knowtation-neighborhood
-Branch: task/note-map-colors
+Branch: main
 
-NOTE-MAP-OPEN-b is DONE. Independent review round 4 passed on Muse 8d5425a7.
-The operator accepted the local look on 2026-12-14.
+NOTE-MAP-OPEN-b is LANDED. Muse main sha256:c3d33abf… → GitHub PR #329 merge 99134840.
+Land evidence: docs/reviews/2026-12-14-note-map-open-b-land.md
 Do not build more map features.
-Land only if this chat also contains the sentence: I authorize landing task/note-map-colors.
-If that sentence is absent, stop. Do not merge.
-The sentences sit beside the picture. Open is the accent button at the top of that writing.
-Clicking a filled circle or its name opens that saved note.
-A PDF import preview breaks one long extract into paragraphs.
-Dashed squares are links that are not saved notes. They do not open.
-Picture → Explore is the whole-vault saved-note view, capped at 500.
-Evidence: docs/reviews/2026-12-14-note-map-open-b-isr-round4-pass.md
-Focused tests: 54 passed, 0 failed (node --test test/note-neighborhood.test.mjs).
-PDF preview tests: 7 passed, 0 failed (node --test test/pdf-text.test.mjs).
-The homepage sample and the Hub map share web/hub/note-map.mjs. Land them together.
-Do not split a website-only branch.
-Round 4 does not cover the visual fixes after Muse 8d5425a7. The local look accepts those fixes.
-Do not open a new review unless the operator asks.
+Do not open a new independent review unless the operator asks.
 KD-P1 stays parked at FINDINGS.
+SEC-KN-P6-ROTATE-b R4–R5 stays parked (≥24h quiet window).
+Product order: paste from Scooling (ok -C ~/scooling next).
+This Knowtation board has no startable owned Auto build.
 ```
 
 Parked: `KD-P1` author revision stays at FINDINGS. No domain Auto.
 Parked: `SEC-KN-P6-ROTATE-b` R4–R5 (≥24h window; same as Scooling row 38).
 Queued: `CODEX-HUB-FLOW-PROPOSAL` (Gabriel/MuseHub blockers).
 History: PR #326 and the 2026-11-15 bridge tip are not the next step.
+Landed: NOTE-MAP-OPEN-b via [PR #329](https://github.com/aaronrene/knowtation/pull/329).
 
 ### Archived — stale row-42 paste (2026-09-02 SUPERSEDED)
 
@@ -1283,6 +1270,7 @@ gate; canister proposals are partitioned by effective user id with no gateway-pa
 
 | Date       | Event                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-14 | **NOTE-MAP-OPEN-b LANDED (SD-21).** Operator authorized `I authorize landing task/note-map-colors`. Muse FF `task/note-map-colors` → `main` then CI pin fix-forward → `sha256:c3d33abf…`; muse-bridge → GitHub [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840` (merge commit; `test (20)` + TruffleHog green). Evidence: `docs/reviews/2026-12-14-note-map-open-b-land.md`. Do not build more map features. KD-P1 stays parked. Product order → Scooling. |
 | 2026-12-14 | **Local look accepted.** The operator said the map looks better and works better: Open, the circle, the side writing, and the PDF preview. No more map build. Next is an explicit Tier 3 yes to land `task/note-map-colors` in a new Operator + Auto chat. |
 | 2026-12-14 | **Open is visible, the circle opens the note, and a PDF preview has paragraphs.** The current note’s Open button matches Search and Review and sits at the top of the writing. A click on the filled circle opens the note. A long PDF extract is broken into paragraphs in the preview only. Map tests 54/54. PDF preview tests 7/7. |
 | 2026-12-14 | **Writing sits beside the picture.** The sentences and Open buttons scroll in their own column. The wheel zooms only on the picture. A second note keeps its name and draws the path. An unlinked pair is named in the sentence. Focused tests 54/54. |
