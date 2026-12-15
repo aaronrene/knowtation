@@ -1,4 +1,4 @@
-**NOTE-MAP-OPEN-b LANDED 2026-12-14** · Muse `main` `sha256:c3d33abf…` · GitHub [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`
+**NOTE-MAP-OPEN-b LANDED 2026-12-14** · Muse `main` `sha256:89b926bd…` · product [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840` · closeout docs [PR #330](https://github.com/aaronrene/knowtation/pull/330) `@f24b29fa`
 
 Operator authorized landing `task/note-map-colors`. Independent review round 4 + local look stand. Do not build more map features. Land evidence: [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md).
 
@@ -48,7 +48,7 @@ Model: Operator
 Repo: /Users/aaronrenecarvajal/knowtation-neighborhood
 Branch: main
 
-NOTE-MAP-OPEN-b is LANDED. Muse main sha256:c3d33abf… → GitHub PR #329 merge 99134840.
+NOTE-MAP-OPEN-b is LANDED. Muse main sha256:89b926bd… (product tip c3d33abf via PR #329 @99134840; closeout docs PR #330 @f24b29fa).
 Land evidence: docs/reviews/2026-12-14-note-map-open-b-land.md
 Do not build more map features.
 Do not open a new independent review unless the operator asks.
