@@ -213,6 +213,10 @@ describe('note map unit', () => {
       assert.match(css, /\.note-map-copy \{[^}]*overflow: auto/);
       assert.match(css, /\.note-map-open-primary \.btn-primary \{[^}]*width: 100%/);
     }
+    const homeCss = fs.readFileSync(new URL('../web/hub/note-map.css', import.meta.url), 'utf8');
+    assert.match(homeCss, /\.home-note-map \.note-map-body \{[^}]*grid-template-columns: 1fr/);
+    assert.match(homeCss, /\.home-note-map \.note-map-stage \{[^}]*grid-area: stage/);
+    assert.match(homeCss, /\.home-note-map \{[^}]*width: 100%/);
     const renderer = fs.readFileSync(new URL('../web/hub/note-map.mjs', import.meta.url), 'utf8');
     const captureAt = renderer.indexOf('stage.setPointerCapture');
     const dragAt = renderer.indexOf('if (dragExceeded(travel))');
