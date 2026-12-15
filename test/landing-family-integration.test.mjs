@@ -50,31 +50,37 @@ describe('landing family placement (integration)', () => {
     const bandHtml = indexHtml.slice(band, memory);
     assert.match(bandHtml, /class="brain-grow-show"/);
     assert.match(bandHtml, /Many Ways to Grow/);
-    assert.equal((bandHtml.match(/class="brain-grow-show__slide[^"]*"/g) || []).length, 10);
-    assert.equal((bandHtml.match(/class="brain-grow-show__dot"/g) || []).length, 10);
+    assert.equal((bandHtml.match(/class="brain-grow-show__slide[^"]*"/g) || []).length, 7);
+    assert.equal((bandHtml.match(/class="brain-grow-show__dot"/g) || []).length, 7);
     assert.match(bandHtml, /Private at the desk/);
     assert.match(bandHtml, /src="\/assets\/thebrain-show\/privacy-local-desk\.webp"/);
+    assert.match(bandHtml, /src="\/assets\/thebrain-show\/tech-exploded-dual-cam\.webp"/);
     assert.match(bandHtml, /scool\.ing/);
     assert.match(bandHtml, /control panel/);
     assert.match(bandHtml, /theBRAIN/);
     assert.match(bandHtml, /spaces and presence/);
     assert.match(bandHtml, /Ourware/);
     assert.doesNotMatch(bandHtml, /\bschooling\b/i);
+    assert.doesNotMatch(bandHtml, /models-lineup-sensors|models-movable-vision-coverage|models-brain-pro-max-omni/);
     const showDir = join(root, 'web', 'assets', 'thebrain-show');
     const expected = [
-      'models-lineup-sensors.webp',
       'tech-exploded-dual-cam.webp',
       'privacy-local-desk.webp',
-      'models-movable-vision-coverage.webp',
       'tech-sensor-addons.webp',
       'privacy-team-posture.webp',
       'tech-exploded-internals.webp',
       'usecase-adult-second-brain.webp',
-      'models-brain-pro-max-omni.webp',
       'privacy-shared-room.webp',
     ];
     for (const name of expected) {
       assert.ok(existsSync(join(showDir, name)), name);
+    }
+    for (const gone of [
+      'models-lineup-sensors.webp',
+      'models-movable-vision-coverage.webp',
+      'models-brain-pro-max-omni.webp',
+    ]) {
+      assert.equal(existsSync(join(showDir, gone)), false, gone);
     }
   });
 

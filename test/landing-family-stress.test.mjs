@@ -17,10 +17,9 @@ describe('landing family copy (stress)', () => {
       assert.ok(html.includes('https://x.com/ourware'));
       assert.ok(html.includes('scool.ing'));
       assert.ok(html.includes('Overseer Kit'));
-      assert.ok(html.includes('class="hero-value-fold-triangle"'));
-      const triStart = html.indexOf('class="hero-value-fold-triangle"');
-      const triangle = html.slice(triStart, triStart + 280);
-      assert.equal((triangle.match(/<span><\/span>/g) || []).length, 3);
+      assert.equal(html.includes('class="hero-value-fold-triangle"'), false);
+      assert.ok(html.includes('class="hero-value-fold-chevron"'));
+      assert.equal((html.match(/class="brain-grow-show__slide[^"]*"/g) || []).length, 7);
     }
   });
 });

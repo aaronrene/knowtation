@@ -32,10 +32,8 @@ describe('structured-memory hero fold', () => {
     );
   });
 
-  it('draws three progressively shorter lines under the heading', () => {
-    assert.match(indexHtml, /class="hero-value-fold-triangle"/);
-    assert.match(indexHtml, /\.hero-value-fold-triangle span:nth-child\(1\) \{ width: 8\.25rem; \}/);
-    assert.match(indexHtml, /\.hero-value-fold-triangle span:nth-child\(2\) \{ width: 5\.15rem; \}/);
-    assert.match(indexHtml, /\.hero-value-fold-triangle span:nth-child\(3\) \{ width: 2\.35rem; \}/);
+  it('does not draw decorative triangle lines under the heading', () => {
+    assert.doesNotMatch(indexHtml, /class="hero-value-fold-triangle"/);
+    assert.doesNotMatch(indexHtml, /\.hero-value-fold-triangle/);
   });
 });
