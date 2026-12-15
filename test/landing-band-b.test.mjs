@@ -58,7 +58,7 @@ describe('landing Band B (Phase 2 easy start)', () => {
     const bandB = indexHtml.indexOf('class="band-b-path wide"');
     assert.ok(title !== -1 && map !== -1 && messages !== -1 && rings !== -1 && bandB !== -1);
     assert.ok(title < map && map < messages && messages < rings && rings < bandB);
-    assert.match(indexHtml, /href="\/hub\/note-map\.css"/);
+    assert.match(indexHtml, /href="\/hub\/note-map\.css(?:\?v=[^"]+)?"/);
     assert.match(indexHtml, /from '\/hub\/note-map\.mjs'/);
     const sample = JSON.parse(readFileSync(join(root, 'web', 'assets', 'note-map-sample.json'), 'utf8'));
     const domain = JSON.parse(readFileSync(join(root, 'web', 'assets', 'note-map-sample-domain.json'), 'utf8'));
