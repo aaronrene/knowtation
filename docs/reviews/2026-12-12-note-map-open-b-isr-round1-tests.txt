@@ -1,0 +1,64 @@
+▶ note map unit
+  ✔ sizes quiet notes below notes the vault relies on (0.366625ms)
+  ✔ says what kind of connection a line is (0.182708ms)
+  ✔ keeps line styles distinct without relying on color (0.055875ms)
+  ✔ keeps History off Persona and Roads off Place, and lifts the softer line colors (7.73675ms)
+  ✔ moves keyboard selection around the drawn notes (0.081417ms)
+  ✔ zooms around the pointer and refuses to zoom without limit (0.658333ms)
+  ✔ spreads many notes into one field and keeps linked notes nearer (9.706208ms)
+  ✔ limits a neighborhood to the requested hop and drops a second vault (0.500666ms)
+  ✔ sizes circles from distinct notes that point here (0.476292ms)
+  ✔ names saved, unresolved, domain, tag, file, and memory marks (3.229083ms)
+  ✔ caps tags, intersects a place with a line, and names a known passage (0.789ms)
+  ✔ names both saved ends of a line away from the focus, and an isolated note (0.235083ms)
+  ✔ walks one causal or follows step and expands that circle once (7.104375ms)
+  ✔ keeps propose apart from selection and matches Mermaid to the ordered rows (0.780417ms)
+✔ note map unit (32.500833ms)
+▶ note map integration
+  ✔ builds the picture from the vault graph and the existing queries (6.909792ms)
+  ✔ draws a project, a folder, and a causal thread without the rest of the vault (7.872334ms)
+  ✔ reads one vault through the map loader the Hub route uses (20.622834ms)
+  ✔ reads a temporary vault through the authenticated map route (361.662208ms)
+  ✔ walks the open note to a new picture and expands one filtered branch (312.611958ms)
+  ✔ submits a missing-note proposal, rejects a second create, and exports the filtered picture (242.033833ms)
+✔ note map integration (951.956791ms)
+▶ note map end to end
+  ✔ paints the same sentences as the lines, with the line style in the legend (3.588625ms)
+  ✔ pins the homepage samples and opens a signed-in note from the circle, the sentence, and Enter (121.147ms)
+  ✔ uses the keyboard and the pointer to walk both chains, then expands one circle (29.363084ms)
+  ✔ cancels then submits Propose a note and parses Mermaid from the same screen (9.214084ms)
+✔ note map end to end (163.437708ms)
+▶ note map stress
+  ✔ does not draw past the graph truncation (95.324292ms)
+  ✔ caps a shared tag, keeps one file square, and drops a stale picture (0.810167ms)
+  ✔ expands a busy note twice and takes one step around a follows cycle (109.647333ms)
+  ✔ double-submits one draft intent and exports a dense neighborhood once per relation (228.234125ms)
+✔ note map stress (434.170917ms)
+▶ note map data integrity
+  ✔ keeps the list, the filters, the path, and the impact distances on the same edges (8.760208ms)
+  ✔ reports links added, links removed, and notes renamed for two snapshots of one vault (0.486292ms)
+  ✔ keeps saved-note positions when the graph order and the overlays change (2.339541ms)
+  ✔ repeats an expansion without changing the chain or the note bytes (5.0865ms)
+  ✔ creates the missing note only after approve and keeps exports byte-identical (341.212666ms)
+✔ note map data integrity (358.074042ms)
+▶ note map performance
+  ✔ shapes a truncated vault neighborhood quickly (13.197416ms)
+  ✔ lays out an explore field of many notes quickly (7.0475ms)
+  ✔ recolors, pans, and hovers without searching (1.400625ms)
+  ✔ draws the entrance once and does not keep laying out after it settles (0.879541ms)
+  ✔ expands the incident neighbors of one note and opens one reader step (2.248042ms)
+  ✔ exports Mermaid from displayed rows without retrieval and opens a draft without writes (4.832959ms)
+✔ note map performance (29.740167ms)
+▶ note map security
+  ✔ refuses a second vault, a client vault path, and path escape (13.167666ms)
+  ✔ does not walk or expand a hidden, stale, or non-note target (2.652208ms)
+  ✔ refuses unsafe propose targets and keeps adversarial labels inert in Mermaid (229.299125ms)
+✔ note map security (245.227875ms)
+ℹ tests 42
+ℹ suites 7
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2302.688958

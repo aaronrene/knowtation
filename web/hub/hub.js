@@ -1303,10 +1303,13 @@
     }
     select.onchange = () => {
       setCurrentVaultId(select.value);
+      mapRequest = { hops: '1', mode: 'neighborhood', motion: 'still' };
       loadFacets();
       loadNotes();
       loadProposals();
       hubRefreshIndexStaleBanner();
+      const mapPanel = el('notes-view-map');
+      if (mapPanel && !mapPanel.classList.contains('hidden')) void renderVaultMap();
     };
   }
 
@@ -4107,27 +4110,164 @@
   });
 
   let mapRequest = { hops: '1', mode: 'neighborhood', motion: 'still' };
+  const mapGate = globalThis.NoteMap && globalThis.NoteMap.createMapRequestGate
+    ? globalThis.NoteMap.createMapRequestGate()
+    : { start(vault, request, patch) { return { serial: 1, vault, request: { ...request, ...(patch || {}) } }; }, accept() { return true; } };
+
+  /**
+   * Re-resolve source and target, then open the existing proposal modal for a missing mark.
+   * Opening the draft writes nothing. Hosted backends that cannot enforce create-only stay closed.
+   * The path comes from the picture. This function does not invent one.
+   * @param {{ key?: string, from?: string, type?: string, target?: string, path?: string }} detail
+   * @param {object} picture
+   */
+  async function proposeMissingNoteFromMap(detail, picture) {
+    if (isHostedHubFromSettings()) {
+      if (typeof showToast === 'function') {
+        showToast('Propose a note from the map is unavailable on this backend.', true);
+      }
+      return;
+    }
+    if (!hubUserMayProposeFromNote()) {
+      if (typeof showToast === 'function') showToast('Your role cannot create proposals.', true);
+      return;
+    }
+    const NM = globalThis.NoteMap || {};
+    const from = String(detail?.from || picture?.focus || '').trim();
+    const type = String(detail?.type || 'wikilink').trim();
+    const target = String(detail?.target || '').trim();
+    let live = picture;
+    try {
+      const params = new URLSearchParams();
+      if (from) params.set('focus', from);
+      params.set('mode', 'neighborhood');
+      params.set('hops', String(picture?.hops === 2 || picture?.hops === '2' ? 2 : 1));
+      live = await api('/api/v1/notes/map?' + params.toString());
+    } catch (_) {
+      live = null;
+    }
+    const suggested = live && typeof NM.freshProposePath === 'function'
+      ? NM.freshProposePath(live, detail)
+      : '';
+    const checked =
+      typeof NM.suggestedPathForUnresolved === 'function'
+        ? NM.suggestedPathForUnresolved(from, type, target, { basenameMatches: 0 })
+        : null;
+    if (!suggested || suggested !== checked) {
+      if (typeof showToast === 'function') {
+        showToast('That missing link cannot be proposed from this picture.', true);
+      }
+      return;
+    }
+    let sourcePresent = false;
+    let sourceBody = '';
+    if (from) {
+      try {
+        const source = await api('/api/v1/notes/' + encodeURIComponent(from));
+        sourcePresent = true;
+        sourceBody = source && typeof source.body === 'string' ? source.body : '';
+      } catch (_) {
+        sourcePresent = false;
+      }
+    }
+    const stillNamed = typeof NM.sourceStillNamesTarget === 'function'
+      && NM.sourceStillNamesTarget(sourceBody, type, target);
+    if (!stillNamed) sourcePresent = false;
+    let targetStatus = 'unverifiable';
+    if (suggested) {
+      try {
+        await api('/api/v1/notes/' + encodeURIComponent(suggested));
+        targetStatus = 'saved';
+      } catch (err) {
+        const code = err && err.code != null ? String(err.code) : '';
+        const message = String(err && err.message ? err.message : '');
+        if (code === 'NOT_FOUND' || /not found/i.test(message)) targetStatus = 'absent';
+        else if (code === 'FORBIDDEN' || /forbidden|not allowed/i.test(message)) targetStatus = 'hidden';
+        else targetStatus = 'unverifiable';
+      }
+    }
+    const gate =
+      typeof NM.proposeUnresolvedAvailability === 'function'
+        ? NM.proposeUnresolvedAvailability({
+          truncated: live?.truncated === true,
+          absenceConfirmed: live?.absenceConfirmed === true,
+          sourcePresent,
+          suggestedPath: suggested,
+          targetStatus,
+          createOnlyEnforced: true,
+        })
+        : { available: false, reason: 'unverifiable' };
+    if (!gate.available) {
+      if (typeof showToast === 'function') {
+        showToast('That missing link cannot be proposed from this picture.', true);
+      }
+      return;
+    }
+    const title = target.replace(/\.md$/i, '') || 'Note';
+    const absentId =
+      (NM.ABSENT_NOTE_STATE_ID && String(NM.ABSENT_NOTE_STATE_ID)) || 'kn1_af63bd4c8601b7df';
+    openCreateProposalModal({
+      path: suggested,
+      body: '# ' + title + '\n\n',
+      intent: 'Create missing note linked from ' + from,
+      fromMapPropose: true,
+      baseStateId: absentId,
+    });
+  }
 
   async function renderVaultMap(patch) {
     const root = el('notes-view-map');
     if (!root || !globalThis.NoteMap) return;
-    mapRequest = { ...mapRequest, ...(patch || {}) };
-    if (!mapRequest.focus && currentNotePathForCopy) mapRequest.focus = currentNotePathForCopy;
+    const ticket = mapGate.start(getCurrentVaultId(), mapRequest, patch || {});
+    mapRequest = ticket.request;
+    if (!ticket.switched && !mapRequest.focus && currentNotePathForCopy) mapRequest.focus = currentNotePathForCopy;
+    if (!mapRequest.mode) mapRequest.mode = 'neighborhood';
+    if (!mapRequest.hops) mapRequest.hops = '1';
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(mapRequest)) {
+      if (key === 'expand') {
+        const items = Array.isArray(value) ? value : (typeof value === 'string' && value ? [value] : []);
+        for (const item of items) {
+          if (typeof item === 'string' && item) params.append('expand', item);
+        }
+        continue;
+      }
       if (value) params.set(key, String(value));
     }
     root.setAttribute('aria-busy', 'true');
     try {
       const model = await api('/api/v1/notes/map?' + params.toString());
+      if (!mapGate.accept(ticket) || getCurrentVaultId() !== ticket.vault) return;
+      if (!model || !Array.isArray(model.nodes)) {
+        root.innerHTML = '<p class="note-map-notice">The note map is unavailable.</p>';
+        return;
+      }
       if (mapRequest.motion === 'recenter') model.motion = 'recenter';
-      globalThis.NoteMap.renderNoteMap(root, model, {
+      const view = typeof globalThis.NoteMap.replayExpansion === 'function'
+        ? globalThis.NoteMap.replayExpansion(model, mapRequest)
+        : model;
+      const mapProposeReady =
+        typeof globalThis.NoteMap.proposeUnresolvedAvailability === 'function'
+        && !isHostedHubFromSettings()
+        && hubUserMayProposeFromNote();
+      globalThis.NoteMap.renderNoteMap(root, view, {
         onChange(next) { void renderVaultMap(next); },
+        onOpen(path) { openNote(path); },
+        onPropose: mapProposeReady
+          ? (detail) => { void proposeMissingNoteFromMap(detail, view); }
+          : undefined,
+        onExportMermaid(text) {
+          if (typeof showToast === 'function') showToast('Mermaid export ready below the map.');
+          if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+        },
       });
     } catch (e) {
+      if (!mapGate.accept(ticket)) return;
       root.innerHTML = '<p class="muted">' + escapeHtml(e.message || 'The note map could not be built.') + '</p>';
     } finally {
-      root.removeAttribute('aria-busy');
+      if (mapGate.accept(ticket)) root.removeAttribute('aria-busy');
     }
   }
 
@@ -4140,7 +4280,12 @@
     if (mapPanel) mapPanel.classList.toggle('hidden', view !== 'map');
     if (view === 'calendar') renderCalendar();
     if (view === 'graph') { renderDashboard(); refreshConsolidationCard(); }
-    if (view === 'map') void renderVaultMap();
+    if (view === 'map') {
+      const openPath = typeof currentNotePathForCopy === 'string' ? currentNotePathForCopy.trim() : '';
+      void renderVaultMap(openPath
+        ? { focus: openPath, mode: 'neighborhood', hops: '1', motion: 'recenter', expand: [] }
+        : { focus: '', mode: 'neighborhood', hops: '1', expand: [] });
+    }
     syncHubRailChrome(getActiveHubMainTab());
     syncModeToolbars(getActiveHubMainTab());
   }
@@ -4523,17 +4668,22 @@
   }
   function closeCreateProposalModal() {
     const m = el('modal-create-proposal');
-    if (m) m.classList.add('hidden');
+    if (m) {
+      m.classList.add('hidden');
+      delete m.dataset.baseStateId;
+      delete m.dataset.fromMapPropose;
+    }
     const pathInput = el('proposal-create-path');
     if (pathInput) pathInput.readOnly = false;
   }
-  /** @param {{ path?: string, body?: string, intent?: string, fromNote?: boolean }} [opts] */
+  /** @param {{ path?: string, body?: string, intent?: string, fromNote?: boolean, fromMapPropose?: boolean, baseStateId?: string }} [opts] */
   function openCreateProposalModal(opts) {
     if (!token) {
       if (typeof showToast === 'function') showToast('Sign in to create a proposal.', true);
       return;
     }
-    if (!hubUserCanWriteNotes()) {
+    const mapPropose = Boolean(opts && opts.fromMapPropose);
+    if (mapPropose ? !hubUserMayProposeFromNote() : !hubUserCanWriteNotes()) {
       if (typeof showToast === 'function') showToast('Your role cannot create proposals.', true);
       return;
     }
@@ -4547,12 +4697,32 @@
     const intentEl = el('proposal-create-intent');
     const msgEl = el('proposal-create-msg');
     if (!modal || !pathInput || !bodyEl || !intentEl) return;
+    if (opts && opts.baseStateId) modal.dataset.baseStateId = String(opts.baseStateId);
+    else delete modal.dataset.baseStateId;
+    if (mapPropose) {
+      modal.dataset.fromMapPropose = '1';
+      modal.dataset.proposeKey =
+        opts && opts.proposeKey
+          ? String(opts.proposeKey)
+          : (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
+            ? globalThis.crypto.randomUUID()
+            : String(Date.now()));
+    } else {
+      delete modal.dataset.fromMapPropose;
+      delete modal.dataset.proposeKey;
+    }
     if (opts && opts.fromNote) {
       pathInput.readOnly = true;
       pathInput.value = opts.path || '';
       if (hint)
         hint.textContent =
           'You are proposing a new version of this note. Edit the body below; the path matches the open note.';
+    } else if (mapPropose) {
+      pathInput.readOnly = false;
+      pathInput.value = (opts && opts.path) || '';
+      if (hint)
+        hint.textContent =
+          'Confirm the vault-relative path and draft for this missing link. Submit creates a pending proposal only. An authorized reviewer must approve before a note is written.';
     } else {
       pathInput.readOnly = false;
       pathInput.value = (opts && opts.path) || '';
@@ -4601,13 +4771,23 @@
       const intent = intentInput && intentInput.value != null ? String(intentInput.value).trim() : '';
       await withButtonBusy(btnProposalCreateSubmit, 'Submitting…', async () => {
         try {
+          const modal = el('modal-create-proposal');
+          const baseStateId =
+            modal && modal.dataset.baseStateId != null && String(modal.dataset.baseStateId).trim()
+              ? String(modal.dataset.baseStateId).trim()
+              : '';
+          const fromMap = modal && modal.dataset.fromMapPropose === '1';
+          const proposeKey =
+            fromMap && modal.dataset.proposeKey ? String(modal.dataset.proposeKey) : '';
           await api('/api/v1/proposals', {
             method: 'POST',
             body: JSON.stringify({
               path: rawPath,
               body,
               ...(intent ? { intent } : {}),
-              source: 'hub_ui',
+              source: fromMap ? 'note_map' : 'hub_ui',
+              ...(baseStateId ? { base_state_id: baseStateId } : {}),
+              ...(proposeKey ? { idempotency_key: proposeKey } : {}),
             }),
           });
           closeCreateProposalModal();
@@ -4622,6 +4802,10 @@
           syncModeToolbars('suggested');
           refreshNewProposalTabVisibility();
           loadProposals();
+          if (fromMap) {
+            const mapPanel = el('notes-view-map');
+            if (mapPanel && !mapPanel.classList.contains('hidden')) void renderVaultMap();
+          }
         } catch (e) {
           if (msgEl) {
             msgEl.textContent = e.message || 'Proposal failed';
@@ -9333,16 +9517,21 @@
     );
   }
 
-  function renderNoteMarkdownHtml(md) {
+  function renderNoteMarkdownHtml(md, fm) {
+    var source = fm && typeof fm === 'object' ? fm.source : '';
+    var body = md || '';
+    if (source === 'pdf-import' && typeof globalThis.reflowExtractedText === 'function') {
+      body = globalThis.reflowExtractedText(body);
+    }
     try {
       if (typeof marked !== 'undefined' && marked.parse && typeof DOMPurify !== 'undefined') {
-        var raw = marked.parse(isolateVideoUrlLines(md || ''), { breaks: true });
+        var raw = marked.parse(isolateVideoUrlLines(body), { breaks: true });
         var withVideo = expandVideoUrls(raw);
         var sanitised = DOMPurify.sanitize(withVideo, SANITIZE_OPTS_NOTE);
         return rewriteGitHubImageUrls(sanitised);
       }
     } catch (_) { /* fall through */ }
-    return '<pre class="note-body-fallback">' + escapeHtml(md || '') + '</pre>';
+    return '<pre class="note-body-fallback">' + escapeHtml(body) + '</pre>';
   }
 
   /**
@@ -9351,7 +9540,7 @@
   function buildNoteReadHtml(body, fm) {
     const o = fm && typeof fm === 'object' && !Array.isArray(fm) ? fm : {};
     const keys = Object.keys(o);
-    const bodyHtml = renderNoteMarkdownHtml(body || '');
+    const bodyHtml = renderNoteMarkdownHtml(body || '', o);
     const metaJson = escapeHtml(JSON.stringify(keys.length ? o : {}, null, 2));
     const emptyNote = keys.length === 0 && hubUserCanWriteNotes()
       ? '<p class="note-meta-hint">No metadata yet — Edit → Save once to populate tags, date, and provenance.</p>'

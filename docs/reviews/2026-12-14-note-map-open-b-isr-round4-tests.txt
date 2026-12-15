@@ -1,0 +1,67 @@
+▶ note map unit
+  ✔ sizes quiet notes below notes the vault relies on (0.540625ms)
+  ✔ says what kind of connection a line is (0.602041ms)
+  ✔ keeps line styles distinct without relying on color (0.075ms)
+  ✔ keeps History off Persona and Roads off Place, and lifts the softer line colors (12.486084ms)
+  ✔ moves keyboard selection around the drawn notes (0.083ms)
+  ✔ zooms around the pointer and refuses to zoom without limit (0.693291ms)
+  ✔ spreads many notes into one field and keeps linked notes nearer (13.926625ms)
+  ✔ limits a neighborhood to the requested hop and drops a second vault (0.663125ms)
+  ✔ sizes circles from distinct notes that point here (0.525417ms)
+  ✔ names saved, unresolved, domain, tag, file, and memory marks (3.803125ms)
+  ✔ caps tags, intersects a place with a line, and names a known passage (1.779ms)
+  ✔ names both saved ends of a line away from the focus, and an isolated note (0.333ms)
+  ✔ walks one causal or follows step and expands that circle once (16.315625ms)
+  ✔ keeps propose apart from selection and matches Mermaid to the ordered rows (1.051625ms)
+  ✔ omits a hidden saved target, refuses an ambiguous path, and will not expand a filtered-out note (0.875208ms)
+  ✔ drops the draft once the same name is saved in another folder (4.224792ms)
+  ✔ creates a missing note once and leaves an existing file untouched (1.998959ms)
+✔ note map unit (61.501584ms)
+▶ note map integration
+  ✔ builds the picture from the vault graph and the existing queries (6.319ms)
+  ✔ draws a project, a folder, and a causal thread without the rest of the vault (10.080167ms)
+  ✔ reads one vault through the map loader the Hub route uses (34.989875ms)
+  ✔ reads a temporary vault through the authenticated map route (498.501625ms)
+  ✔ walks the open note to a new picture and expands one filtered branch (329.934125ms)
+  ✔ submits a missing-note proposal, rejects a second create, and exports the filtered picture (347.530208ms)
+✔ note map integration (1227.630917ms)
+▶ note map end to end
+  ✔ paints the same sentences as the lines, with the line style in the legend (3.89175ms)
+  ✔ pins the homepage samples and opens a signed-in note from the circle, the sentence, and Enter (131.767375ms)
+  ✔ uses the keyboard and the pointer to walk both chains, then expands one circle (29.636042ms)
+  ✔ cancels then submits Propose a note and parses Mermaid from the same screen (9.733167ms)
+✔ note map end to end (175.14225ms)
+▶ note map stress
+  ✔ does not draw past the graph truncation (157.050125ms)
+  ✔ caps a shared tag, keeps one file square, and drops a stale picture (0.904125ms)
+  ✔ expands a busy note twice and takes one step around a follows cycle (116.236625ms)
+  ✔ double-submits one draft intent and exports a dense neighborhood once per relation (230.429666ms)
+✔ note map stress (504.776792ms)
+▶ note map data integrity
+  ✔ keeps the list, the filters, the path, and the impact distances on the same edges (10.538041ms)
+  ✔ reports links added, links removed, and notes renamed for two snapshots of one vault (0.342166ms)
+  ✔ keeps saved-note positions when the graph order and the overlays change (2.659042ms)
+  ✔ repeats an expansion without changing the chain or the note bytes (3.70225ms)
+  ✔ creates the missing note only after approve and keeps exports byte-identical (245.013834ms)
+✔ note map data integrity (262.4185ms)
+▶ note map performance
+  ✔ shapes a truncated vault neighborhood quickly (12.227041ms)
+  ✔ lays out an explore field of many notes quickly (7.56775ms)
+  ✔ recolors, pans, and hovers without searching (1.184625ms)
+  ✔ draws the entrance once and does not keep laying out after it settles (0.888459ms)
+  ✔ expands the incident neighbors of one note and opens one reader step (2.302667ms)
+  ✔ exports Mermaid from displayed rows without retrieval and opens a draft without writes (5.262542ms)
+✔ note map performance (29.548917ms)
+▶ note map security
+  ✔ refuses a second vault, a client vault path, and path escape (12.856ms)
+  ✔ does not walk or expand a hidden, stale, or non-note target (2.304459ms)
+  ✔ refuses unsafe propose targets and keeps adversarial labels inert in Mermaid (335.0005ms)
+✔ note map security (350.276042ms)
+ℹ tests 45
+ℹ suites 7
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2733.614625

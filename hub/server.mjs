@@ -33,7 +33,7 @@ import {
   listVaultFolderOptions,
 } from '../lib/vault.mjs';
 import { buildNoteOutline } from '../lib/note-outline.mjs';
-import { VaultBoundaryError, loadVaultPicture } from '../lib/note-neighborhood.mjs';
+import { VaultBoundaryError, loadVaultPicture, verifiedPassageHeading } from '../lib/note-neighborhood.mjs';
 import { buildDocumentTree } from '../lib/document-tree.mjs';
 import { readSectionSource } from '../lib/section-source-note.mjs';
 import { writeNote, deleteNote, deleteNotesByPrefix } from '../lib/write.mjs';
@@ -2773,16 +2773,41 @@ app.get('/api/v1/notes', parseQueryBounds, (req, res) => {
 app.get('/api/v1/notes/map', async (req, res) => {
   try {
     const model = await loadVaultPicture(
-      { vaultId: req.vault_id || 'default', vaultPath: req.vaultPath, ignore: config.ignore },
+      {
+        vaultId: req.vault_id || 'default',
+        vaultPath: req.vaultPath,
+        ignore: config.ignore,
+        scope: req.scope,
+        dataDir: config.data_dir,
+        agent: isAgentAccessPayload(req.user),
+      },
       req.query,
       {
         findMeaning: async (text, vaultId, vaultPath) => {
           const found = await runSearch(
             text,
-            { limit: 8, fields: 'path', vault_id: vaultId },
+            { limit: 8, fields: 'path+snippet', vault_id: vaultId },
             { ...config, vault_path: vaultPath },
           );
-          return (found.results || []).map((hit) => hit.path);
+          return (found.results || []).flatMap((hit) => {
+            if (!hit || typeof hit.path !== 'string' || !hit.path) return [];
+            let headings = [];
+            if (typeof hit.snippet === 'string' && /^#{1,6}[ \t]+\S/m.test(hit.snippet)) {
+              try {
+                const source = readSectionSource(vaultPath, hit.path);
+                headings = (source.sections || [])
+                  .map((section) => section && section.heading_text)
+                  .filter((item) => typeof item === 'string');
+              } catch {
+                headings = [];
+              }
+            }
+            const heading = verifiedPassageHeading(hit.snippet, headings);
+            if (heading) {
+              return [{ path: hit.path, section: { path: hit.path, heading_text: heading } }];
+            }
+            return [hit.path];
+          });
         },
       },
     );
@@ -3514,6 +3539,7 @@ app.post('/api/v1/proposals', requireRole('editor', 'admin', 'evaluator'), (req,
     external_ref,
     labels,
     source,
+    idempotency_key,
   } = req.body || {};
   try {
     const policyPending = getProposalEvaluationRequired(config.data_dir);
@@ -3525,15 +3551,28 @@ app.post('/api/v1/proposals', requireRole('editor', 'admin', 'evaluator'), (req,
       intent: String(intent || ''),
       labels: labelArr,
     });
+    let boundBase = base_state_id;
+    if (String(source || '').trim() === 'note_map') {
+      const absent = absentNoteStateId();
+      const supplied = base_state_id != null ? String(base_state_id).trim() : '';
+      if (supplied && supplied !== absent) {
+        return res.status(400).json({
+          error: 'A map proposal must use the absent-note fingerprint.',
+          code: 'BAD_REQUEST',
+        });
+      }
+      boundBase = absent;
+    }
     const proposal = createProposal(config.data_dir, {
       path: notePath,
       body,
       frontmatter,
       intent,
-      base_state_id,
+      base_state_id: boundBase,
       external_ref,
       labels,
       source,
+      idempotency_key,
       vault_id: req.vault_id,
       proposed_by: req.user?.sub ?? undefined,
       evaluationRequired: policyPending,
@@ -3590,7 +3629,8 @@ app.post('/api/v1/proposals/:id/approve', requireApproveRole, async (req, res) =
     proposal.base_state_id != null && String(proposal.base_state_id).trim() !== ''
       ? String(proposal.base_state_id).trim()
       : '';
-  const expectedBase = fromReq || fromProposal;
+  const storedCreateOnly = fromProposal === absentNoteStateId();
+  const expectedBase = storedCreateOnly ? fromProposal : (fromReq || fromProposal);
   // Flow proposals carry a flowst1_ token, not a note kn1_; the authoritative
   // flow concurrency re-check runs below instead of the note-level check.
   if (
@@ -3688,9 +3728,10 @@ app.post('/api/v1/proposals/:id/approve', requireApproveRole, async (req, res) =
       proposedBy: proposal.proposed_by ?? null,
       approvedBy: req.user?.sub ?? null,
     });
-    writeNote(approveVaultPath, proposal.path, {
+    await writeNote(approveVaultPath, proposal.path, {
       body: proposal.body,
       frontmatter: fm,
+      createOnly: storedCreateOnly,
     });
     // Reconcile the approved mirror into the Flow index (new (flow_id, version)
     // row) — the only index write besides seed. Bundle pre-validated above.
@@ -3784,6 +3825,12 @@ app.post('/api/v1/proposals/:id/approve', requireApproveRole, async (req, res) =
       ...(approval_log_error ? { approval_log_error } : {}),
     });
   } catch (e) {
+    if (e && e.code === 'EEXIST') {
+      return res.status(409).json({
+        error: 'base_state_id mismatch; vault note changed or path state differs',
+        code: 'CONFLICT',
+      });
+    }
     res.status(500).json({ error: e.message, code: 'RUNTIME_ERROR' });
   }
 });

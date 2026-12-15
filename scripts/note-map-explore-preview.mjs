@@ -93,7 +93,8 @@ const page = `<!DOCTYPE html>
           <li><span class="swatch" style="background:#c084fc"></span> Rooms</li>
           <li><span class="swatch" style="background:#ff6b4a"></span> Sources — notes other notes point to</li>
           <li><span class="swatch" style="background:#ffb020"></span> History — notes in date order</li>
-          <li>Muse connections add Community, Event, Persona, Place, and Topic.</li>
+          <li>Rooms are wiki links. Sources are markdown links. Roads follow. Charts summarize. History is a causal chain.</li>
+          <li>Muse connections add two examples of Community, Event, Place, Persona, and Topic.</li>
         </ul>
       </details>
     </div>

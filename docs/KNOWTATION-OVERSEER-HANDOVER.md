@@ -1,13 +1,6 @@
-**BRIDGE SIGPIPE ROOT CAUSE FIXED 2026-11-15 — LAND + MIRROR NEXT.**
+**NOTE-MAP-OPEN-b is DONE on `task/note-map-colors` · local look accepted · 2026-12-14**
 
-Exit 141 was Muse `git check-ignore --stdin` under CPython SIG_DFL (not Cursor
-alone). Fix: `scripts/muse-bridge-git-export.py` + deploy wiring; also exclude
-`.cursor/hooks.json` / `.cursor/hooks/**`. Muse staging/`main` already holds
-cleanup **C2** + bridge-audit tips through
-`sha256:eb98e969bff3db2f511109848dea80ceba4a41c1209da019c901ded8dbf92475`.
-Encryption **V** untouched. After this tip lands and `muse-bridge-deploy` succeeds,
-KD-P1 author revision (**Thinking**) is next — not Auto.
-Packet: [KD-P1-NEXT-SESSION.txt](KD-P1-NEXT-SESSION.txt).
+Independent review round 4 passed against Muse `8d5425a7`. The operator accepted the local map on 2026-12-14: the Open button, the circle, the side writing, and the PDF preview. Do not build more map features. The next step is one explicit Tier 3 authorization to land the branch. [Independent review](./reviews/2026-12-14-note-map-open-b-isr-round4-pass.md)
 
 ---
 
@@ -46,45 +39,43 @@ fix, then Chrome Incognito re-smoke** (**Operator + Auto**) — tip
 ---
 
 <!-- overseer:next role=primary lane=product status=live -->
-## NEXT SESSION — Land CI-safe bridge tests → re-bridge → merge PR #326
+## NEXT SESSION — Await explicit Tier 3 authorization to land
 
-**Date:** 2026-11-15  
-**Model:** **Operator + Auto**  
-**This board:** Knowtation-owned. Muse staging/`main` holds hub audit pins
-(`sha256:c390518a…`); SIGPIPE bridge + re-bridge updated
-[PR #326](https://github.com/aaronrene/knowtation/pull/326). Latest CI failed
-because 3 tests require the Muse CLI (absent on GitHub Actions). Domain Auto is
-**not** authorized. Encryption branch stays untouched.
+**Model: Operator + Auto** · 2026-12-14
 
-### THE ONE NEXT STEP — **Model: Operator + Auto**
-
-Land the CI-skip tip for Muse-dependent bridge tests, re-run
-`./scripts/muse-bridge-deploy.sh`, merge #326 when green (merge commit). Then
-fresh **Thinking** chat for KD-P1 (`docs/KD-P1-NEXT-SESSION.txt`).
+The [roadmap](./KNOWTATION-ROADMAP.md) records slices 1–3 as DONE on the feature branch. The operator accepted the local look on 2026-12-14. Do not build more map features. Land only after the operator writes “I authorize landing task/note-map-colors” in that session. Homepage and Hub share `web/hub/note-map.mjs`, so land is one branch. Round 4 does not cover the visual fixes after Muse `8d5425a7`. The local look is the acceptance of those fixes. Do not open a new review unless the operator asks. KD-P1 stays parked.
 
 ### Paste-ready prompt
 
 ```text
 Model: Operator + Auto
+Repo: /Users/aaronrenecarvajal/knowtation-neighborhood
+Branch: task/note-map-colors
 
-Repo: /Users/aaronrenecarvajal/knowtation
-Do not touch feat/private-vault-encryption-continuation.
-Do not start KD-P1 Auto / domain implementation.
-
-1) Confirm Muse tip on chore/bridge-audit-overrides-20261115 skips Muse CLI
-   tests when muse is absent (CI-safe).
-2) From Terminal.app (local main may lag the chore tip — push the chore branch):
-   muse push staging chore/bridge-audit-overrides-20261115:main
-   muse update-ref main <new-tip-sha> --old-value <staging-main-before>
-   muse ls-remote staging | grep 'main'
-   ./scripts/muse-bridge-deploy.sh "mirror: CI-safe muse-optional bridge tests"
-3) Wait for PR #326 CI green; gh pr merge 326 --merge
-   Never git push origin main.
-4) Then fresh Thinking chat: docs/KD-P1-NEXT-SESSION.txt
+NOTE-MAP-OPEN-b is DONE. Independent review round 4 passed on Muse 8d5425a7.
+The operator accepted the local look on 2026-12-14.
+Do not build more map features.
+Land only if this chat also contains the sentence: I authorize landing task/note-map-colors.
+If that sentence is absent, stop. Do not merge.
+The sentences sit beside the picture. Open is the accent button at the top of that writing.
+Clicking a filled circle or its name opens that saved note.
+A PDF import preview breaks one long extract into paragraphs.
+Dashed squares are links that are not saved notes. They do not open.
+Picture → Explore is the whole-vault saved-note view, capped at 500.
+Evidence: docs/reviews/2026-12-14-note-map-open-b-isr-round4-pass.md
+Focused tests: 54 passed, 0 failed (node --test test/note-neighborhood.test.mjs).
+PDF preview tests: 7 passed, 0 failed (node --test test/pdf-text.test.mjs).
+The homepage sample and the Hub map share web/hub/note-map.mjs. Land them together.
+Do not split a website-only branch.
+Round 4 does not cover the visual fixes after Muse 8d5425a7. The local look accepts those fixes.
+Do not open a new review unless the operator asks.
+KD-P1 stays parked at FINDINGS.
 ```
 
-Parked (unchanged): `SEC-KN-P6-ROTATE-b` R4–R5 (≥24h window; same as Scooling row 38).
+Parked: `KD-P1` author revision stays at FINDINGS. No domain Auto.
+Parked: `SEC-KN-P6-ROTATE-b` R4–R5 (≥24h window; same as Scooling row 38).
 Queued: `CODEX-HUB-FLOW-PROPOSAL` (Gabriel/MuseHub blockers).
+History: PR #326 and the 2026-11-15 bridge tip are not the next step.
 
 ### Archived — stale row-42 paste (2026-09-02 SUPERSEDED)
 
@@ -1292,6 +1283,24 @@ gate; canister proposals are partitioned by effective user id with no gateway-pa
 
 | Date       | Event                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-14 | **Local look accepted.** The operator said the map looks better and works better: Open, the circle, the side writing, and the PDF preview. No more map build. Next is an explicit Tier 3 yes to land `task/note-map-colors` in a new Operator + Auto chat. |
+| 2026-12-14 | **Open is visible, the circle opens the note, and a PDF preview has paragraphs.** The current note’s Open button matches Search and Review and sits at the top of the writing. A click on the filled circle opens the note. A long PDF extract is broken into paragraphs in the preview only. Map tests 54/54. PDF preview tests 7/7. |
+| 2026-12-14 | **Writing sits beside the picture.** The sentences and Open buttons scroll in their own column. The wheel zooms only on the picture. A second note keeps its name and draws the path. An unlinked pair is named in the sentence. Focused tests 54/54. |
+| 2026-12-14 | **Map frame fits one window.** A tall neighborhood no longer becomes a page of empty space. Clicking the filled circle or its name opens the saved note. Dashed squares still do not open. Focused tests 47/47. |
+| 2026-12-14 | **Local layout look accepted.** Missing links are separated dashed squares and are not clickable notes. Explore is the whole-vault saved-note view, capped at 500. Homepage and Hub share `web/hub/note-map.mjs`, so the website sample ships with the map. No website-only branch. Land still needs an explicit yes. |
+| 2026-12-14 | **Missing-link layout fixed** after a local look. Marks no longer share one 16-slot circle or a 45% fade. Short names and a line back to the open note. Focused tests 46/46. Land still waits for a second look. Round 4 remains the review of Muse `8d5425a7` and does not cover this fix. |
+| 2026-12-14 | **NOTE-MAP-OPEN-b DONE** on the feature branch. Independent round 4 verified all three round-3 fixes and one create from two competing approvals. Focused tests passed 45/45. NEXT is the operator’s landing decision. [Review](./reviews/2026-12-14-note-map-open-b-isr-round4-pass.md) |
+| 2026-12-13 | **NOTE-MAP-OPEN-b round-3 gaps fixed.** Fixer build verification round 6 **pass** (V1–V8). Seven-tier 45/45. Phase is not DONE. Next is one **Thinking** `/independent-second-reviewer` chat. Producer `note-map-open-b-isr-fix-bv-round6`. KD-P1 stays parked. |
+| 2026-12-12 | **NOTE-MAP-OPEN-b round-2 gaps fixed.** Fixer build verification round 5 **pass** (V1–V8). Independent review round 3 then recorded three behavior gaps. |
+| 2026-12-12 | **NOTE-MAP-OPEN-b nine ISR findings fixed.** Fixer build verification round 4 **pass** (V1–V8). The second independent review then **blocked** on the remaining citations. |
+| 2026-12-12 | **NOTE-MAP-OPEN-b slice 3 built.** Build verification round 1 **pass** (V1–V8). Seven-tier 42/42. The first independent review then **blocked** with nine findings. |
+| 2026-12-12 | **NOTE-MAP-OPEN-b slice 2 built.** Build verification round 1 **pass**. The phase is not done. Next is **Auto slice 3** (propose a missing note, and Mermaid export). KD-P1 stays parked. |
+| 2026-12-12 | **NOTE-MAP-OPEN-b slice 1 built.** Build verification round 1 **pass**. The phase is not done. Next is **Auto slice 2** (previous/next and expand one circle). Slice 3 stays unbuilt. KD-P1 stays parked. |
+| 2026-12-12 | **NOTE-MAP-OPEN-a freeze review pass.** Next is **Auto NOTE-MAP-OPEN-b**, slice 1 only, against `docs/NOTE-MAP-OPEN-FREEZE.md`. Slices 2 and 3 stay unbuilt. KD-P1 stays parked. |
+| 2026-12-12 | **NEXT corrected to NOTE-MAP-OPEN-a (Thinking).** The November paste mentioned the encryption branch as a guard. That read as the task. PR #326 is history. KD-P1 stays parked at FINDINGS. The freeze covers three slices: click and the familiar switches, then previous/next and expand-one-circle, then propose-a-missing-note and Mermaid. New chat. No build in the research chat. |
+| 2026-12-12 | **NOTE-MAP-OPEN plan recorded.** `docs/NOTE-MAP-OPEN-PLAN.md` holds the first build, the later items, and the plugin research. Not a freeze. Not a build. KD-P1 author revision remains THE ONE NEXT STEP. |
+| 2026-12-12 | **NOTE-MAP sample shows each saved line type and two domain scenes.** Rooms are wiki links, Sources are markdown links, Roads follow, Charts summarize, History is one causal chain. Muse preview adds Book circle / Morning review / Studio / Sam / Directions beside the first scene. NOTE-MAP-OPEN stays queued. KD-P1 author revision remains THE ONE NEXT STEP. |
+| 2026-12-12 | **NOTE-MAP-OPEN queued.** Not the next step. Roadmap row records the real map: a filled circle opens the saved note; a dashed circle opens a saved Muse domain record (community, event, place, persona, topic) once that record exists. Homepage sample stays a drawing. KD-P1 author revision remains THE ONE NEXT STEP. |
 | 2026-09-10 | **GOVERNANCE DRIFT REPAIR.** Removed the stale 45-AUTH paste fence (`ok next` was emitting **DONE** work as the next step); relay now points at Scooling's real PRIMARY (OAuth callback submit-loop fix). Recorded the MuseHub blockers: 403 push (collaborator `accepted_at = NULL`, musehub#131) and musehub#182 (non-UTC `committed_at` destroyed by `timestamptz` round-trip — **1,778 / 2,197** of this repo's `git-import` commits unclonable from MuseHub). **Do not re-push knowtation to MuseHub before the #182 fix lands.** |
 | 2026-09-05 | **PRODUCT RELAY → Scooling 45-AUTH.** 45-PARENTAL-a/b DONE (B6 closed). Auth/pair/embed granted. This board still has **no owned step**. T8 vault write stays closed. Do not paste row 42. Canonical fence on Scooling board. |
 | 2026-09-02 | **PRODUCT RELAY → Operator Gabriel wait.** Scooling rows **32 + 34 LANDED** ([SC #355](https://github.com/aaronrene/scooling/pull/355) `@fc2ad70f`). PRIMARY = hold rows 30/31. Auto 34b retired — do not rebuild. Live social / #152 stay Gabriel. This board does not Auto Scooling. Canonical fence on Scooling board. |
