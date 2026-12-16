@@ -27,3 +27,9 @@ The repair checks current, expired and incomplete subscriber records. Failed pro
 2. Open an unpaid checkout preview from an owner-controlled Free account. Check the receiving account in Stripe and return to Hub. A purchase is unnecessary for this check.
 3. For the existing paid account, verify the period against Stripe through an authenticated subscriber session. The repair belongs only to the stored subscription owner. Historical checkout intent remains unknown unless an authoritative checkout record resolves it.
 4. Continue the Hosted Vault work order with one designated Pro subscriber, its approved operating allowance and synthetic contents. The signed December 15 staging cancellation evidence remains valid. Keep general enrollment closed through the remaining release criteria.
+
+## Production checkout result, December 16
+
+After PR 334 deployed, the owner-controlled Free account opened Billing through the ordinary Google chooser. The account shown beside the purchase button matched the selected Hub account. Get Plus reached the production gateway. Stripe rejected its expired live server key before it opened Checkout. The attempt created no subscription or charge. The screen included part of the provider diagnostic. The gateway change replaces provider text with a customer-safe message and records a fixed diagnostic category for operators.
+
+Replace the gateway’s live server key privately in the production Functions environment of the Netlify project knowtation-gateway, then deploy the gateway. Verify that an unpaid Checkout preview identifies the same Hub account. Verify the existing paid subscriber’s period independently. The checkout failure establishes the key’s condition at the time of this check. Its historical expiry date and its role in earlier renewals are unknown.

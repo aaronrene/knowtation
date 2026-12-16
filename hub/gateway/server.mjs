@@ -2316,6 +2316,23 @@ app.post('/api/v1/admin/billing/repair', async (req, res) => {
   });
 });
 
+function billingSessionError(res, operation, err) {
+  if (err?.code === 'BILLING_BINDING_CONFLICT') {
+    return res.status(409).json({
+      code: 'BILLING_BINDING_CONFLICT',
+      error: 'Your billing account needs review before checkout or billing changes.',
+    });
+  }
+  const credentialFailure = err?.type === 'StripeAuthenticationError' || err?.code === 'api_key_expired';
+  const configurationMissing = err?.code === 'NOT_CONFIGURED';
+  const category = configurationMissing ? 'NOT_CONFIGURED' : credentialFailure ? 'STRIPE_AUTHENTICATION_FAILED' : 'STRIPE_ERROR';
+  console.error('[billing/' + operation + ']', category);
+  return res.status(configurationMissing || credentialFailure ? 503 : 502).json({
+    code: configurationMissing ? 'NOT_CONFIGURED' : 'STRIPE_ERROR',
+    error: 'Billing is temporarily unavailable. Please try again later.',
+  });
+}
+
 /**
  * POST /api/v1/billing/checkout
  * Body: { price_id, success_url, cancel_url } OR { tier, success_url, cancel_url }
@@ -2393,13 +2410,7 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
     });
     return res.json({ url });
   } catch (e) {
-    const code = e.code || 'STRIPE_ERROR';
-    if (code === 'NOT_CONFIGURED') {
-      return res.status(503).json({ error: e.message, code });
-    }
-    if (code === 'BILLING_BINDING_CONFLICT') return res.status(409).json({ error: e.message, code });
-    console.error('[billing/checkout] Stripe error:', e.message);
-    return res.status(502).json({ error: e.message || 'Stripe checkout failed', code });
+    return billingSessionError(res, 'checkout', e);
   }
 });
 
@@ -2421,13 +2432,7 @@ app.post('/api/v1/billing/portal', async (req, res) => {
     const { url } = await createPortalSession({ userId: uid, returnUrl });
     return res.json({ url });
   } catch (e) {
-    const code = e.code || 'STRIPE_ERROR';
-    if (code === 'NOT_CONFIGURED') {
-      return res.status(503).json({ error: e.message, code });
-    }
-    if (code === 'BILLING_BINDING_CONFLICT') return res.status(409).json({ error: e.message, code });
-    console.error('[billing/portal] Stripe error:', e.message);
-    return res.status(502).json({ error: e.message || 'Stripe portal failed', code });
+    return billingSessionError(res, 'portal', e);
   }
 });
 

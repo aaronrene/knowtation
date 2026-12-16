@@ -123,7 +123,7 @@ test('ordinary checkout binds the purchase to the account displayed by the billi
     }
   });
 
-  await t.test('existing subscribers manage their plan and reuse their customer for packs', async () => {
+  await t.test('existing subscribers manage their plan and reuse their customer for packs', async t => {
     const { mutateBillingDb } = await import('../hub/gateway/billing-store.mjs');
     await mutateBillingDb(db => {
       Object.assign(db.users[buyer], { stripe_customer_id: 'cus_fixture', stripe_subscription_id: 'sub_fixture', tier: 'plus' });
@@ -135,6 +135,28 @@ test('ordinary checkout binds the purchase to the account displayed by the billi
     assert.equal(create.mock.callCount(), createsBefore);
     assert.equal((await checkout(buyer, { tier: null, pack_size: 'small' })).status, 200);
     assert.equal(create.mock.calls.at(-1).arguments[0].customer, 'cus_fixture');
+    // The provider may include private diagnostics in its error message.
+    const logs = t.mock.method(console, 'error', () => {});
+    const fail = () => {
+      throw Object.assign(new Error('private provider diagnostic fixture'), { type: 'StripeAuthenticationError' });
+    };
+    create.mock.mockImplementationOnce(fail);
+    portal.mock.mockImplementationOnce(fail);
+    const attempts = [
+      await checkout(buyer, { tier: null, pack_size: 'small' }),
+      await fetch(base + '/api/v1/billing/portal', { method: 'POST', headers: headers(buyer) }),
+    ];
+    for (const response of attempts) {
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), {
+        code: 'STRIPE_ERROR', error: 'Billing is temporarily unavailable. Please try again later.',
+      });
+    }
+    assert.deepEqual(logs.mock.calls.map(call => call.arguments), [
+      ['[billing/checkout]', 'STRIPE_AUTHENTICATION_FAILED'],
+      ['[billing/portal]', 'STRIPE_AUTHENTICATION_FAILED'],
+    ]);
+    logs.mock.restore();
     await mutateBillingDb(db => { db.users[other].stripe_customer_id = 'cus_fixture'; });
     for (const url of ['checkout', 'portal']) {
       const conflict = await fetch(base + '/api/v1/billing/' + url, {
@@ -143,7 +165,7 @@ test('ordinary checkout binds the purchase to the account displayed by the billi
       assert.equal(conflict.status, 409);
       assert.equal((await conflict.json()).code, 'BILLING_BINDING_CONFLICT');
     }
-    assert.equal(create.mock.callCount(), createsBefore + 1);
-    assert.equal(portal.mock.callCount(), 1);
+    assert.equal(create.mock.callCount(), createsBefore + 2);
+    assert.equal(portal.mock.callCount(), 2);
   });
 });
