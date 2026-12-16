@@ -1707,6 +1707,49 @@ describe('note map end to end', () => {
     }
   });
 
+  it('ships the current Explore projection and uses its saved-note colors and labels in both samples', async () => {
+    const { createExploreSampleVault } = await import('../scripts/explore-sample-vault.mjs');
+    const { parseHTML } = await import('linkedom');
+    const vaultPath = createExploreSampleVault();
+    try {
+      const fresh = await loadVaultPicture({ vaultId: 'sample', vaultPath, ignore: [] }, { mode: 'explore' }, {});
+      const rooms = fresh.nodes.find((node) => node.path === 'rooms-hub.md');
+      assert.equal(rooms.inbound_count, 12);
+      assert.equal(rooms.labelVisible, true);
+      assert.equal(fresh.nodes.find((node) => node.path === 'history-08.md').labelVisible, false);
+      for (const [file, expected] of [
+        ['note-map-sample', fresh], ['note-map-sample-domain', withDomainPreview(fresh)],
+      ]) {
+        const picture = JSON.parse(fs.readFileSync(new URL(`../web/assets/${file}.json`, import.meta.url)));
+        assert.deepEqual(picture, JSON.parse(JSON.stringify(expected)));
+        for (const node of picture.nodes.filter((node) => node.kind === 'saved')) {
+          assert.equal(node.r, gravityRadius(node.inbound_count));
+        }
+        const { document, window } = parseHTML('<main></main>');
+        const root = document.querySelector('main');
+        renderNoteMap(root, picture, { reducedMotion: true });
+        const note = root.querySelector('[data-path="rooms-hub.md"]');
+        const key = root.querySelector('[data-color-key]');
+        const color = root.querySelector('[data-control="color"]');
+        writableValue(color);
+        const before = key.innerHTML;
+        const position = note.getAttribute('cx');
+        color.value = 'tag';
+        color.dispatchEvent(domEvent(window, 'change'));
+        assert.equal(note.style.getPropertyValue('--node-color'), colorForTag('rooms'));
+        const swatch = [...key.children].find((item) => item.textContent === '#rooms');
+        assert.equal(swatch.firstElementChild.style.getPropertyValue('--node-color'), colorForTag('rooms'));
+        if (picture.domainPreview) assert.match(key.textContent, /Community/);
+        assert.equal(note.getAttribute('cx'), position);
+        color.value = 'project';
+        color.dispatchEvent(domEvent(window, 'change'));
+        assert.equal(key.innerHTML, before);
+      }
+    } finally {
+      fs.rmSync(vaultPath, { recursive: true, force: true });
+    }
+  });
+
   it('pins the homepage samples and opens a signed-in note from the circle, the sentence, and Enter', async () => {
     const home = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
     const mapScript = home.slice(home.indexOf("import { renderNoteMap }"));
@@ -1789,6 +1832,16 @@ describe('note map end to end', () => {
     const view = root.ownerDocument.defaultView;
     const key = (name) => stage.dispatchEvent(domEvent(view, 'keydown', { key: name }));
     const pointer = (type, x, y) => domEvent(view, type, { clientX: x, clientY: y, button: 0, pointerId: 1 });
+    const row = root.querySelector('.note-map-list li[data-type="follows"]');
+    for (const [enter, leave, target] of [
+      ['pointerenter', 'pointerleave', row], ['focusin', 'focusout', row.querySelector('button')],
+    ]) {
+      target.dispatchEvent(domEvent(view, enter));
+      assert.deepEqual([...root.querySelectorAll('.note-map-line.is-hot')].map((line) => line.dataset.type), ['follows']);
+      assert.equal(root.querySelector('[data-label-for="b.md"]').hasAttribute('hidden'), false);
+      target.dispatchEvent(domEvent(view, leave));
+      assert.equal(root.querySelectorAll('.note-map-line.is-hot').length, 4);
+    }
     root.querySelector('[data-path="a.md"]').dispatchEvent(domEvent(view, 'click'));
     root.querySelector('[data-open-path="b.md"]').dispatchEvent(domEvent(view, 'click'));
     key('Enter');
@@ -1970,13 +2023,20 @@ describe('note map end to end', () => {
       const { document } = parseHTML('<div id="map"></div>');
       const root = document.querySelector('#map');
       renderNoteMap(root, picture, {
-        onOpen() {},
+        onOpen() { assert.fail('Inspecting a missing target opened a note'); },
+        onChange() { assert.fail('Inspecting a missing target requested a new map'); },
         onPropose(detail) { proposed.push(detail); },
         onExportMermaid(text) { exported.push(text); },
       });
       const unresolved = root.querySelector('[data-kind="unresolved"]');
       assert.ok(unresolved);
-      unresolved.dispatchEvent(domEvent(unresolved.ownerDocument.defaultView, 'click'));
+      for (const type of ['pointerdown', 'pointerup', 'click']) {
+        unresolved.dispatchEvent(domEvent(document.defaultView, type, { button: 0, pointerId: 1, clientX: 1, clientY: 1 }));
+      }
+      const edge = picture.edges.find((line) => line.to === unresolved.dataset.key);
+      assert.ok(edge);
+      assert.equal(root.querySelector('.note-map-hover').textContent, edge.sentence);
+      assert.equal(root.querySelector('.note-map-node.is-selected'), unresolved);
       assert.equal(proposed.length, 0);
       const propose = root.querySelector('[data-propose-key]');
       assert.match(propose.textContent, /Propose a note/);
