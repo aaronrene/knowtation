@@ -23,6 +23,7 @@ function contentHashes(html, tag) {
   const pattern = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'g');
   const hashes = [];
   for (const match of html.matchAll(pattern)) {
+    if (!match[1].trim()) continue;
     const digest = crypto.createHash('sha256').update(match[1]).digest('base64');
     hashes.push(`sha256-${digest}`);
   }
@@ -73,4 +74,15 @@ test('homepage security headers allow the current inline scripts and same-origin
   assert.match(hub, /frame-src 'none'/);
   assert.match(headers, /X-Frame-Options: DENY/);
   assert.match(headers, /X-Content-Type-Options: nosniff/);
+});
+
+test('both hosted Hub routes allow their current inline module to load', () => {
+  const html = fs.readFileSync(path.join(repoRoot, 'web/hub/index.html'), 'utf8');
+  const headers = fs.readFileSync(path.join(repoRoot, 'web/_headers'), 'utf8');
+  for (const route of ['/hub', '/hub/*']) {
+    const scriptSources = headerBlock(headers, route).match(/\bscript-src ([^;]+)/)?.[1].split(/\s+/) ?? [];
+    for (const hash of contentHashes(html, 'script')) {
+      assert.ok(scriptSources.includes(`'${hash}'`), `${route} script policy missing ${hash}`);
+    }
+  }
 });
