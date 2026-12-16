@@ -1692,6 +1692,9 @@ Your note body here.</pre>
         <div id="settings-panel-billing" class="settings-panel" role="tabpanel">
           <div class="settings-body">
             <p class="settings-intro">Your Knowtation plan and usage. Indexing tokens are consumed each time you Re-index your vault. Semantic search is included on all plans.</p>
+            <p class="settings-intro" id="billing-account" hidden>
+              Purchases apply to Hub account <code id="billing-account-id"></code>. Stripe uses the checkout email for receipts.
+            </p>
             <p class="settings-intro small muted" id="billing-panel-msg"></p>
 
             <!-- Plan badge + renewal -->
@@ -2714,6 +2717,6 @@ knowtation propose --hub http://localhost:3333 --path inbox/idea.md --body "..."
     globalThis.reflowExtractedText = reflowExtractedText;
   </script>
   <script type="module" src="hub-import-zip-shim.mjs?v=1"></script>
-  <script defer src="hub.js?v=20261214c"></script>
+  <script defer src="hub.js?v=20261216-billing"></script>
 </body>
 </html>

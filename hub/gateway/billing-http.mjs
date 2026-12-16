@@ -18,6 +18,7 @@ import {
   normalizeBillingUser,
 } from './billing-logic.mjs';
 import { loadBillingDb, resetMonthlyTokensIfNeeded, mutateBillingDb } from './billing-store.mjs';
+import { paidPeriodNeedsRefresh, refreshPaidPeriodIfNeeded } from './billing-stripe.mjs';
 
 function effectiveMonthlyIncludedCents(u) {
   if (u.tier === 'free') return MONTHLY_INCLUDED_CENTS_BY_TIER.free ?? 0;
@@ -28,7 +29,12 @@ export async function handleBillingSummary(req, res, getUserId) {
   const uid = getUserId(req);
   if (!uid) return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
 
-  await resetMonthlyTokensIfNeeded(uid);
+  const snapshot = await loadBillingDb();
+  if (snapshot.users[uid]?.stripe_subscription_id) {
+    await refreshPaidPeriodIfNeeded(uid, snapshot.users);
+  } else {
+    await resetMonthlyTokensIfNeeded(uid, snapshot);
+  }
 
   // One-time backfill: purchases before pack consolidation passes were stored in the ledger
   // left pack_indexing_tokens_balance > 0 with pack_consolidation_passes_balance === 0.
@@ -55,9 +61,11 @@ export async function handleBillingSummary(req, res, getUserId) {
   const noteCap = noteCapRaw === undefined ? null : noteCapRaw;
 
   return res.json({
+    account_id: uid,
     tier,
     period_start: u.period_start,
     period_end: u.period_end,
+    renewal_unverified: paidPeriodNeedsRefresh(u),
     monthly_included_cents: u.monthly_included_cents,
     monthly_included_effective_cents: effectiveMonthlyIncludedCents(u),
     monthly_used_cents: u.monthly_used_cents,
