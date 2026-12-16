@@ -795,6 +795,8 @@ export function noteMapHtml(model, options = {}) {
     ? `<section class="note-map-changes"><h3>What changed between the two snapshots</h3><ul>${picture.changes.list.map((sentence) => `<li>${escapeHtml(sentence)}</li>`).join('')}</ul></section>`
     : '';
   const orbiting = picture.mode === 'explore';
+  const connections = readingFold('Connections', connectionItems, 'note-map-list', 'No lines in this picture.');
+  const connectionsFirst = orbiting && openNotes;
   const colorKey = orbiting
     ? `<ul class="note-map-legend" data-color-key aria-label="Circle colors">${colorKeyItems(nodes, projectColors, 'project')}</ul>`
     : '';
@@ -856,6 +858,7 @@ export function noteMapHtml(model, options = {}) {
     <section class="note-map-panel" aria-live="polite">
       ${picture.notice ? `<p class="note-map-notice">${escapeHtml(picture.notice)}</p>` : ''}
       ${picture.matched ? `<p class="note-map-matched">${escapeHtml(picture.matched)}</p>` : ''}
+      ${connectionsFirst ? connections : ''}
       ${picture.reliance ? `<p class="note-map-reliance">${escapeHtml(picture.reliance)}</p>` : ''}
       <p class="note-map-hover"></p>
       ${direct}
@@ -867,7 +870,7 @@ export function noteMapHtml(model, options = {}) {
       ${proposeMarkup(picture, proposeNotes)}
       ${mermaidExportMarkup(picture, openNotes)}
       ${isolatedActions}
-      ${readingFold('Connections', connectionItems, 'note-map-list', 'No lines in this picture.')}
+      ${connectionsFirst ? '' : connections}
       ${impactItems ? readingFold('Notes that depend on this', impactItems, 'note-map-impact', '') : ''}
     </section>
     </div>
