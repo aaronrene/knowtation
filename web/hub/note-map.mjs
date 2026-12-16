@@ -190,6 +190,38 @@ export function colorForTag(tag) {
   return tag ? colorForProject(tag) : UNASSIGNED_COLOR;
 }
 
+function markKind(node) {
+  return node.kind || (node.unresolved ? 'unresolved' : node.preview ? 'domain' : node.path ? 'saved' : '');
+}
+
+function markColor(node, projects, mode) {
+  if (mode === 'tag' && markKind(node) === 'saved') return colorForTag(firstTag(node.tags));
+  if (/^#[0-9a-f]{6}$/i.test(String(node.color || ''))) return node.color;
+  return projects.get(String(node.project || '').trim()) || UNASSIGNED_COLOR;
+}
+
+function colorKeyItems(nodes, projects, mode) {
+  const items = new Map();
+  for (const node of nodes) {
+    const kind = markKind(node);
+    let label;
+    if (kind === 'saved') {
+      label = mode === 'tag' ? firstTag(node.tags) : String(node.project || '').trim();
+      if (mode === 'tag' && label) label = `#${label}`;
+      if (!label) label = mode === 'tag' ? 'No tag' : 'No project';
+    } else if (kind === 'domain' && node.project) {
+      label = String(node.project);
+    } else {
+      continue;
+    }
+    const color = markColor(node, projects, mode);
+    items.set(JSON.stringify([label, color]), { label, color });
+  }
+  return [...items.values()].sort((a, b) => a.label.localeCompare(b.label)).map(({ label, color }) => (
+    `<li class="note-map-legend-item"><span class="note-map-swatch" style="--node-color:${color}"></span><span>${escapeHtml(label)}</span></li>`
+  )).join('');
+}
+
 /**
  * Recolor saved notes in place. This does not ask the server for another picture.
  * @param {ParentNode} container
@@ -200,16 +232,13 @@ export function recolorNotes(container, model, mode) {
   if (!container) return;
   const nodes = model?.nodes || [];
   const byKey = new Map(nodes.map((node) => [node.key, node]));
-  const projectColors = colorsForProjects(nodes.filter((node) => node.kind === 'saved').map((node) => node.project));
+  const projectColors = colorsForProjects(nodes.filter((node) => markKind(node) === 'saved').map((node) => node.project));
   container.querySelectorAll('.note-map-node').forEach((el) => {
     const node = byKey.get(el.dataset.key || '');
-    if (!node || node.kind !== 'saved') return;
-    const explicit = /^#[0-9a-f]{6}$/i.test(String(node.color || '')) ? String(node.color) : '';
-    const project = explicit || projectColors.get(String(node.project || '').trim()) || UNASSIGNED_COLOR;
-    const tag = firstTag(node.tags);
-    const color = mode === 'tag' ? (tag ? colorForTag(tag) : UNASSIGNED_COLOR) : project;
-    el.style.setProperty('--node-color', color);
+    if (node && markKind(node) === 'saved') el.style.setProperty('--node-color', markColor(node, projectColors, mode));
   });
+  const key = container.querySelector('[data-color-key]');
+  if (key) key.innerHTML = colorKeyItems(nodes, projectColors, mode);
 }
 
 /**
@@ -678,9 +707,9 @@ export function noteMapHtml(model, options = {}) {
     `<circle class="note-map-ring" cx="0" cy="0" r="${150 * distance}"></circle>`
     + `<text class="note-map-ring-label" x="8" y="${-150 * distance + 14}">${distance} ${distance === 1 ? 'step' : 'steps'}</text>`
   )).join('');
-  const projectColors = colorsForProjects(nodes.filter((node) => !node.preview).map((node) => node.project));
+  const projectColors = colorsForProjects(nodes.filter((node) => markKind(node) === 'saved').map((node) => node.project));
   const shapes = nodes.map((node, index) => {
-    const kind = node.kind || (node.unresolved ? 'unresolved' : node.preview ? 'domain' : node.path ? 'saved' : '');
+    const kind = markKind(node);
     const openable = kind === 'saved' && node.path;
     const selected = openable && node.path === picture.focus;
     const classes = [
@@ -694,8 +723,7 @@ export function noteMapHtml(model, options = {}) {
       kind === 'memory' ? 'note-map-memory' : '',
     ].filter(Boolean).join(' ');
     const name = escapeHtml(node.label);
-    const explicit = /^#[0-9a-f]{6}$/i.test(String(node.color || '')) ? String(node.color) : '';
-    const nodeColor = explicit || projectColors.get(String(node.project || '').trim()) || UNASSIGNED_COLOR;
+    const nodeColor = markColor(node, projectColors, 'project');
     const world = ` data-x="${Number(node.x) || 0}" data-y="${Number(node.y) || 0}" data-z="${Number(node.z) || 0}" data-r="${Number(node.r) || 12}" data-kind="${escapeHtml(kind)}" style="--node-color:${nodeColor}"`;
     const pathAttr = openable ? ` data-path="${escapeHtml(node.path)}"` : '';
     const role = openable ? 'button' : 'img';
@@ -731,7 +759,7 @@ export function noteMapHtml(model, options = {}) {
   );
   const connectionItems = rows.rows.length
     ? rows.rows.map((row) => (
-      `<li data-from="${escapeHtml(row.from)}" data-to="${escapeHtml(row.to)}" data-type="${escapeHtml(row.type)}"><span>${escapeHtml(row.sentence || '')}</span>${row.open.map(openButton).join('')}</li>`
+      `<li${openNotes && row.open.length ? '' : ' tabindex="0"'} data-from="${escapeHtml(row.from)}" data-to="${escapeHtml(row.to)}" data-type="${escapeHtml(row.type)}"><span>${escapeHtml(row.sentence || '')}</span>${row.open.map(openButton).join('')}</li>`
     )).join('')
     : (picture.list || []).map((sentence) => `<li><span>${escapeHtml(sentence)}</span></li>`).join('');
   const isolatedActions = openNotes && rows.isolated.length
@@ -767,18 +795,8 @@ export function noteMapHtml(model, options = {}) {
     ? `<section class="note-map-changes"><h3>What changed between the two snapshots</h3><ul>${picture.changes.list.map((sentence) => `<li>${escapeHtml(sentence)}</li>`).join('')}</ul></section>`
     : '';
   const orbiting = picture.mode === 'explore';
-  const swatches = [...projectColors.keys()].map((name) => ({ name, color: projectColors.get(name) }));
-  const seenKinds = new Set(swatches.map((item) => item.name));
-  for (const node of nodes) {
-    if (!node.preview || !node.project || seenKinds.has(String(node.project))) continue;
-    const color = /^#[0-9a-f]{6}$/i.test(String(node.color || '')) ? String(node.color) : '';
-    if (!color) continue;
-    seenKinds.add(String(node.project));
-    swatches.push({ name: String(node.project), color });
-  }
-  swatches.sort((a, b) => a.name.localeCompare(b.name));
-  const projectLegend = orbiting
-    ? swatches.map((item) => `<li class="note-map-legend-item"><span class="note-map-swatch" style="--node-color:${item.color}"></span><span>${escapeHtml(item.name)}</span></li>`).join('')
+  const colorKey = orbiting
+    ? `<ul class="note-map-legend" data-color-key aria-label="Circle colors">${colorKeyItems(nodes, projectColors, 'project')}</ul>`
     : '';
   const ground = orbiting
     ? [-2, -1, 0, 1, 2].flatMap((step) => {
@@ -870,7 +888,8 @@ export function noteMapHtml(model, options = {}) {
       <p class="note-map-move-hint">${hint}</p>
     </div>
     </div>
-    <ul class="note-map-legend">${projectLegend}<li class="note-map-legend-item note-map-size-legend"><svg class="note-map-legend-sample note-map-size-sample" viewBox="0 0 36 14" aria-hidden="true"><circle cx="8" cy="7" r="2.5"></circle><circle cx="26" cy="7" r="5.5"></circle></svg><span>${escapeHtml(picture.sizeLegend || 'Bigger means more notes point here.')}</span></li>${legend}</ul>
+    ${colorKey}
+    <ul class="note-map-legend"><li class="note-map-legend-item note-map-size-legend"><svg class="note-map-legend-sample note-map-size-sample" viewBox="0 0 36 14" aria-hidden="true"><circle cx="8" cy="7" r="2.5"></circle><circle cx="26" cy="7" r="5.5"></circle></svg><span>${escapeHtml(picture.sizeLegend || 'Bigger means more notes point here.')}</span></li>${legend}</ul>
     ${changes}
   </div>`;
 }
@@ -923,50 +942,69 @@ export function renderNoteMap(container, model, handlers = {}) {
 
   let pinned = model.focus || null;
 
-  function labelFor(node) {
-    return container.querySelector(`[data-label-for="${CSS.escape(node.dataset.key || '')}"]`);
-  }
+  const labels = new Map([...container.querySelectorAll('[data-label-for]')].map((label) => [label.dataset.labelFor, label]));
 
   function mark() {
     order.forEach((node, i) => {
       const selected = i === index;
       node.classList.toggle('is-selected', selected);
-      const label = labelFor(node);
+      const label = labels.get(node.dataset.key);
       if (!label) return;
-      label.hidden = !(label.dataset.keep === '1' || selected || node.dataset.path === pinned);
+      label.toggleAttribute('hidden', !(label.dataset.keep === '1' || selected || node.dataset.key === pinned));
     });
   }
   mark();
 
-  function paintHover(path) {
-    const hot = new Set();
-    container.querySelectorAll('.note-map-line').forEach((line) => {
-      const on = Boolean(path) && (line.dataset.from === path || line.dataset.to === path);
-      line.classList.toggle('is-dim', Boolean(path) && !on);
+  const lines = [...container.querySelectorAll('.note-map-line')];
+  function paintHover(key, row = null) {
+    const endpoints = new Set();
+    const sentences = [];
+    const active = Boolean(row || key);
+    for (const line of lines) {
+      const { from, to, type, sentence } = line.dataset;
+      const on = row
+        ? from === row.dataset.from && to === row.dataset.to && type === row.dataset.type
+        : Boolean(key) && (from === key || to === key);
+      line.classList.toggle('is-dim', active && !on);
       line.classList.toggle('is-hot', on);
       if (on) {
-        hot.add(line.dataset.from);
-        hot.add(line.dataset.to);
+        endpoints.add(from);
+        endpoints.add(to);
+        sentences.push(sentence);
       }
-    });
-    order.forEach((node) => {
-      const on = !path || node.dataset.path === path || hot.has(node.dataset.path);
-      node.classList.toggle('is-dim', Boolean(path) && !on);
-      node.classList.toggle('is-hot', node.dataset.path === path);
-      const label = labelFor(node);
-      if (!label) return;
-      label.classList.toggle('is-dim', Boolean(path) && !on);
-      label.hidden = !(label.dataset.keep === '1' || node.dataset.path === path || node.classList.contains('is-selected'));
-    });
-    const hover = container.querySelector('.note-map-hover');
-    if (hover) {
-      const sentences = path
-        ? [...container.querySelectorAll('.note-map-line')]
-          .filter((line) => line.dataset.from === path || line.dataset.to === path)
-          .map((line) => line.dataset.sentence)
-        : [];
-      hover.textContent = sentences.slice(0, 3).join(' ');
     }
+    order.forEach((node) => {
+      const selected = node.dataset.key === key;
+      const incident = endpoints.has(node.dataset.key);
+      const dim = active && !selected && !incident;
+      node.classList.toggle('is-dim', dim);
+      node.classList.toggle('is-hot', selected || Boolean(row && incident));
+      const label = labels.get(node.dataset.key);
+      if (!label) return;
+      label.classList.toggle('is-dim', dim);
+      const visible = label.dataset.keep === '1' || selected || (row && incident) || node.classList.contains('is-selected');
+      label.toggleAttribute('hidden', !visible);
+    });
+    // The row already contains the sentence. Changing the panel above it would move the pointer target.
+    const hover = container.querySelector('.note-map-hover');
+    if (hover && !row) hover.textContent = sentences.slice(0, 3).join(' ');
+  }
+
+  let hoveredRow = null;
+  let focusedRow = null;
+  function restoreHighlight() {
+    const row = hoveredRow || focusedRow;
+    paintHover(row ? null : pinned, row);
+  }
+  for (const row of container.querySelectorAll('.note-map-list li[data-from]')) {
+    row.addEventListener('pointerenter', () => { hoveredRow = row; restoreHighlight(); });
+    row.addEventListener('pointerleave', () => { hoveredRow = null; restoreHighlight(); });
+    row.addEventListener('focusin', () => { focusedRow = row; paintHover(null, row); });
+    row.addEventListener('focusout', (event) => {
+      if (row.contains(event.relatedTarget)) return;
+      focusedRow = null;
+      restoreHighlight();
+    });
   }
 
   const svg = stage.querySelector('svg');
@@ -1017,7 +1055,7 @@ export function renderNoteMap(container, model, handlers = {}) {
         const y = item.projected.y;
         item.node.setAttribute('points', `${x},${y - radius} ${x + radius},${y} ${x},${y + radius} ${x - radius},${y}`);
       }
-      const label = labelFor(item.node);
+      const label = labels.get(item.node.dataset.key);
       if (label) {
         label.setAttribute('x', item.projected.x);
         label.setAttribute('y', item.projected.y + radius + 14);
@@ -1079,23 +1117,7 @@ export function renderNoteMap(container, model, handlers = {}) {
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'].includes(event.key)) return;
     event.preventDefault();
     if (event.key === 'Enter') {
-      const selected = order[index];
-      if (selected?.dataset.kind === 'saved' && selected.dataset.path && typeof handlers.onOpen === 'function') {
-        handlers.onOpen(selected.dataset.path);
-        return;
-      }
-      if (!selected?.dataset.path) return;
-      if (root.dataset.mode === 'explore') {
-        pinNote(selected.dataset.path);
-        return;
-      }
-      if (handlers.onChange) {
-        const prior = readControls(container);
-        const next = applyPictureControl({ ...prior, focus: selected.dataset.path }, 'focus');
-        if (String(selected.dataset.path || '') !== String(prior.focus || '')) next.expand = [];
-        next.motion = 'recenter';
-        handlers.onChange(next);
-      }
+      activateNode(order[index]);
       return;
     }
     index = nextSelectionIndex(order.length, index, event.key);
@@ -1164,7 +1186,11 @@ export function renderNoteMap(container, model, handlers = {}) {
   function pinNote(path) {
     pinned = path || null;
     const select = container.querySelector('[data-control="focus"]');
-    if (select && path) select.value = path;
+    if (select && path) {
+      select.value = path;
+      const pinnedIndex = order.findIndex((node) => node.dataset.path === path);
+      if (pinnedIndex >= 0) index = pinnedIndex;
+    }
     paintHover(pinned);
     if (path) centerOn(path);
     mark();
@@ -1172,8 +1198,8 @@ export function renderNoteMap(container, model, handlers = {}) {
 
   stage.addEventListener('pointermove', (event) => {
     if (pointers.size === 0) {
-      const target = event.target?.closest?.('.note-map-node');
-      paintHover(target?.dataset?.path || pinned);
+      const target = nodeFromHit(event.target?.closest?.('.note-map-node, .note-map-label'));
+      paintHover(target?.dataset.key || pinned);
       return;
     }
     const previous = pointers.get(event.pointerId);
@@ -1259,11 +1285,18 @@ export function renderNoteMap(container, model, handlers = {}) {
   });
 
   stage.addEventListener('pointerleave', () => {
-    if (pointers.size === 0) paintHover(pinned);
+    if (pointers.size === 0) restoreHighlight();
   });
 
   function activateNode(node) {
-    if (!node || moved) return;
+    if (!node) return;
+    if (!node.dataset.path) {
+      pinned = node.dataset.key;
+      index = order.indexOf(node);
+      mark();
+      paintHover(pinned);
+      return;
+    }
     if (node.dataset.kind === 'saved' && node.dataset.path && typeof handlers.onOpen === 'function') {
       handlers.onOpen(node.dataset.path);
       return;
@@ -1285,9 +1318,9 @@ export function renderNoteMap(container, model, handlers = {}) {
       suppressClick = false;
       return;
     }
-    activateNode(node);
+    if (!moved) activateNode(node);
   }
-  container.querySelectorAll('.note-map-node[data-path]').forEach((node) => {
+  container.querySelectorAll('.note-map-node').forEach((node) => {
     node.addEventListener('click', () => openFromClick(node));
   });
   container.querySelectorAll('.note-map-label[data-label-for]').forEach((label) => {

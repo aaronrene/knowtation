@@ -82,3 +82,11 @@ Obsidian’s own help, [Graph view](https://obsidian.md/help/plugins/graph), sti
 5. **Domain, parked.** Dashed circles become saved community, event, place, persona, and topic records when those records exist. KD-P1 stays at FINDINGS. This plan does not start domain Auto.
 
 Open the Thinking chat fresh. The research chat that wrote this plan does not do the freeze.
+
+## December 16 usability follow-up
+
+The homepage review found two circles with one incoming note and different stored radii. Both public pictures now come from the current Explore projection. History 8 and Roads 5 each have a base radius of 21. Rooms has twelve incoming notes and keeps its label. The Hub uses the same direct count when ranking persistent Explore labels, with path order breaking ties.
+
+Connection rows highlight one directed pair of endpoint keys and its relationship type. This distinguishes two different lines between the same notes. The color key follows the selected color mode. Selecting an unresolved square displays its authored sentence and preserves the current neighborhood and expansion.
+
+After changing the projection or sample notes, run `node scripts/write-note-map-homepage-sample.mjs` and commit both generated JSON files with the change. Run `node --test test/note-neighborhood.test.mjs` to compare both bundled pictures with freshly generated projections and exercise the row, color, and square interactions. For the reader’s controls, see the [Hub guide](../hub/README.md#reading-the-note-map).

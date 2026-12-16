@@ -12,7 +12,7 @@ import { loadVaultPicture, withDomainPreview } from '../lib/note-neighborhood.mj
 import { createExploreSampleVault } from './explore-sample-vault.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const port = 8771;
+const port = Number(process.env.NOTE_MAP_PREVIEW_PORT ?? 8771);
 
 const vault = createExploreSampleVault();
 const page = `<!DOCTYPE html>
@@ -155,7 +155,7 @@ function sitePreviewHtml() {
             <summary>What the lines and colors mean</summary>
             <ul>
               <li>Wiki link, markdown link, follows, summarizes, and causal chain are the lines.</li>
-              <li>Colors are the projects on the notes. This sample uses Charts, Roads, Rooms, Sources, and History.</li>
+              <li>Color starts on Project. Choose Color by tag to use the first tag in alphabetical order.</li>
               <li>Muse connections draws Community, Event, Persona, Place, and Topic from the domain plan. It is not connected to Muse or MuseHub yet.</li>
             </ul>
           </details>
@@ -233,9 +233,9 @@ const server = http.createServer(async (req, res) => {
     res.end('Not found');
     return;
   }
-  if (url.pathname === '/hub/note-map.mjs' || url.pathname === '/note-map.mjs') {
+  if (/^\/(?:hub\/)?note-map(?:-propose)?\.mjs$/.test(url.pathname)) {
     res.setHeader('content-type', 'text/javascript');
-    res.end(fs.readFileSync(path.join(root, 'web/hub/note-map.mjs')));
+    res.end(fs.readFileSync(path.join(root, 'web/hub', path.basename(url.pathname))));
     return;
   }
   if (url.pathname === '/hub/note-map.css') {
@@ -261,5 +261,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  process.stdout.write(`Explore sample at http://127.0.0.1:${port}/\n`);
+  process.stdout.write(`Explore sample at http://127.0.0.1:${server.address().port}/\n`);
 });

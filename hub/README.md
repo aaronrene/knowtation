@@ -130,6 +130,14 @@ The Hub UI shows **Your role** and **Your user ID** in Settings so users know th
 
 **Role changes vs JWT:** The JWT still stores whatever role you had at login. For API checks and **GET /api/v1/settings**, the Hub uses **`data/hub_roles.json` (current file)** as the source of truth, so Team changes (e.g. promoting someone to evaluator or toggling **May approve**) apply on the next request without logging out.
 
+## Reading the note map
+
+Open a note, then choose **Map** in the Vault. Neighborhood starts at one hop. Click a filled circle, its name, or the **Open** button beside a connection sentence to read the saved note. Hover over a connection row, or tab to its button, to highlight the line that sentence describes. Select a dashed square to read the missing link’s sentence. Use **Propose a note** separately when available.
+
+Choose **Picture → Explore** for an overview. Circle size follows the number of distinct saved notes pointing directly to each note. Above twelve notes, Explore keeps labels on up to six notes with incoming links, ranked by that count, plus the focused note. Turn the picture to separate overlapping circles. **Color by tag** uses each note’s first tag in alphabetical order and updates the color key.
+
+The public homepage uses bundled samples. Selecting a saved circle there pins its connections. Opening the note body requires the signed-in Hub.
+
 ## Note provenance (self-hosted Hub)
 
 On **`POST /api/v1/notes`**, **`POST /api/v1/import`** (second pass on each imported path), **`POST /api/v1/capture`**, and **proposal approve**, the Hub merges **server-controlled** YAML frontmatter so clients cannot forge identity:
