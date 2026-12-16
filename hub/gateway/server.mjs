@@ -698,7 +698,9 @@ app.get('/auth/login', gatewayOauthBlocked, (req, res, next) => {
     state = invite || undefined;
   }
   if (provider === 'google' && process.env.GOOGLE_CLIENT_ID) {
-    return passport.authenticate('google', { scope: ['profile'], state })(req, res, next);
+    const options = { scope: ['profile'], state };
+    if (!state) options.prompt = 'select_account';
+    return passport.authenticate('google', options)(req, res, next);
   }
   if (provider === 'github' && process.env.GITHUB_CLIENT_ID) {
     return passport.authenticate('github', { scope: ['user:email'], state })(req, res, next);
@@ -2325,6 +2327,12 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
   if (!uid) return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (body.expected_account_id !== undefined && body.expected_account_id !== uid) {
+    return res.status(409).json({
+      code: 'BILLING_ACCOUNT_CHANGED',
+      error: 'Your signed-in Hub account changed. Refresh Billing before starting checkout.',
+    });
+  }
   let priceId = typeof body.price_id === 'string' ? body.price_id.trim() : null;
 
   if (!priceId && typeof body.tier === 'string') {
@@ -2382,7 +2390,6 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
       successUrl,
       cancelUrl,
       mode,
-      stripeCustomerId: null,
     });
     return res.json({ url });
   } catch (e) {
@@ -2390,6 +2397,7 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
     if (code === 'NOT_CONFIGURED') {
       return res.status(503).json({ error: e.message, code });
     }
+    if (code === 'BILLING_BINDING_CONFLICT') return res.status(409).json({ error: e.message, code });
     console.error('[billing/checkout] Stripe error:', e.message);
     return res.status(502).json({ error: e.message || 'Stripe checkout failed', code });
   }
@@ -2417,6 +2425,7 @@ app.post('/api/v1/billing/portal', async (req, res) => {
     if (code === 'NOT_CONFIGURED') {
       return res.status(503).json({ error: e.message, code });
     }
+    if (code === 'BILLING_BINDING_CONFLICT') return res.status(409).json({ error: e.message, code });
     console.error('[billing/portal] Stripe error:', e.message);
     return res.status(502).json({ error: e.message || 'Stripe portal failed', code });
   }

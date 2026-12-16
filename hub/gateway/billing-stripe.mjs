@@ -30,9 +30,47 @@ export async function getStripe() {
   return stripeSingleton;
 }
 
-function subscriptionPriceId(subscription) {
-  const item = subscription?.items?.data?.[0];
-  return item?.price?.id ?? null;
+function stripeId(value) {
+  return typeof value === 'string' ? value : value?.id;
+}
+
+// Hub checkout creates one recurring item. Basil moved the period to that
+// item. Existing Stripe integrations can still retrieve the Acacia shape.
+function subscriptionPeriod(subscription) {
+  const item = subscription.items?.data?.[0];
+  const start = item?.current_period_start ?? subscription.current_period_start;
+  const end = item?.current_period_end ?? subscription.current_period_end;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= 0 || end <= start) {
+    throw new Error('Stripe subscription has no valid billing period');
+  }
+  return { start, end };
+}
+
+function applySubscriptionPeriod(user, { start, end }) {
+  const previousEnd = Date.parse(user.period_end);
+  if (Number.isFinite(previousEnd) && end * 1000 <= Date.parse(user.period_start)) return;
+  if (start * 1000 >= previousEnd) {
+    // Whichever event first advances this account into a new month resets
+    // its usage. Other events for the same month preserve usage since then.
+    user.monthly_indexing_tokens_used = 0;
+    user.monthly_used_cents = 0;
+    user.monthly_searches_used = 0;
+    user.monthly_index_jobs_used = 0;
+    user.monthly_consolidation_jobs_used = 0;
+  }
+  user.period_start = new Date(start * 1000).toISOString();
+  user.period_end = new Date(end * 1000).toISOString();
+}
+
+function clearEndedSubscription(db, customerId, subscriptionId) {
+  if (!customerId || !subscriptionId) return;
+  const uid = findUserIdByCustomerId(db, customerId);
+  const user = db.users[uid];
+  // An older subscription can end after checkout has already bound its replacement.
+  if (!uid || user?.stripe_subscription_id !== subscriptionId) return;
+  user.tier = 'beta';
+  user.stripe_subscription_id = null;
+  user.monthly_included_cents = 0;
 }
 
 /**
@@ -41,27 +79,26 @@ function subscriptionPriceId(subscription) {
  */
 function buildSubscriptionMutator(sub, explicitUserId) {
   const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
-  const priceId = subscriptionPriceId(sub);
+  const priceId = stripeId(sub.items?.data?.[0]?.price);
   const tier = tierFromEnvPriceId(priceId) || 'plus';
   const included = MONTHLY_INCLUDED_CENTS_BY_TIER[tier] ?? MONTHLY_INCLUDED_CENTS_BY_TIER.plus;
 
   return (db) => {
+    if (['canceled', 'unpaid', 'incomplete_expired'].includes(sub.status)) {
+      clearEndedSubscription(db, customerId, sub.id);
+      return;
+    }
     let uid = explicitUserId || findUserIdByCustomerId(db, customerId);
     if (!uid) return;
     const u = db.users[uid] || defaultUserRecord(uid);
+    if (!explicitUserId && u.stripe_subscription_id && u.stripe_subscription_id !== sub.id) return;
     db.users[uid] = u;
     u.stripe_customer_id = customerId;
     u.stripe_subscription_id = sub.id;
     if (sub.status === 'active' || sub.status === 'trialing') {
       u.tier = tier;
       u.monthly_included_cents = included;
-      u.period_start = new Date(sub.current_period_start * 1000).toISOString();
-      u.period_end = new Date(sub.current_period_end * 1000).toISOString();
-    }
-    if (sub.status === 'canceled' || sub.status === 'unpaid' || sub.status === 'incomplete_expired') {
-      u.tier = 'beta';
-      u.stripe_subscription_id = null;
-      u.monthly_included_cents = 0;
+      applySubscriptionPeriod(u, subscriptionPeriod(sub));
     }
   };
 }
@@ -125,7 +162,12 @@ async function prepareCheckoutMutator(stripe, session) {
       if (!uid) return;
       const u = db.users[uid] || defaultUserRecord(uid);
       db.users[uid] = u;
-      if (customerId) u.stripe_customer_id = customerId;
+      // Legacy pack checkouts could create a second customer. Credit the
+      // signed-in purchaser while preserving the original billing binding.
+      if (customerId && !u.stripe_customer_id && !u.stripe_subscription_id
+          && !findUserIdByCustomerId(db, customerId)) {
+        u.stripe_customer_id = customerId;
+      }
       if (creditsCents > 0) u.addon_cents = (Number(u.addon_cents) || 0) + creditsCents;
       if (packTokens > 0) {
         u.pack_indexing_tokens_balance =
@@ -142,30 +184,104 @@ async function prepareCheckoutMutator(stripe, session) {
 }
 
 /**
- * Build a synchronous db mutator for an invoice.paid event.
+ * Refresh the bound subscription from Stripe. An invoice may be paid late or
+ * have unrelated line items, so its first line cannot establish the current month.
  */
-function buildInvoicePaidMutator(invoice) {
-  if (!invoice.subscription) return null;
-  const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
-  const line = invoice.lines?.data?.[0];
-  const periodEnd = line?.period?.end;
+async function prepareInvoicePaidMutator(stripe, invoice, snapshot) {
+  const subscriptionId = stripeId(invoice.parent?.type === 'subscription_details'
+    ? invoice.parent.subscription_details?.subscription : invoice.subscription);
+  const customerId = stripeId(invoice.customer);
+  const uid = findUserIdByCustomerId(snapshot, customerId);
+  if (!subscriptionId || !uid || snapshot.users[uid].stripe_subscription_id !== subscriptionId) return null;
+  const period = await readBoundPeriod(stripe, uid, customerId, subscriptionId);
+  if (!period) return null;
   return (db) => {
-    const uid = findUserIdByCustomerId(db, customerId);
-    if (!uid || !db.users[uid]) return;
-    db.users[uid].monthly_used_cents = 0;
-    if (periodEnd) db.users[uid].period_end = new Date(periodEnd * 1000).toISOString();
+    const user = db.users[uid];
+    if (user?.stripe_customer_id === customerId && user.stripe_subscription_id === subscriptionId) {
+      applySubscriptionPeriod(user, period);
+    }
   };
+}
+
+async function readBoundPeriod(stripe, userId, customer, subscription) {
+  const sub = await stripe.subscriptions.retrieve(subscription, {}, { timeout: 4500, maxNetworkRetries: 0 });
+  if (sub.id !== subscription || stripeId(sub.customer) !== customer ||
+      (sub.metadata?.user_id != null && sub.metadata.user_id !== userId)) {
+    throw new Error('Stripe subscription does not match this billing account');
+  }
+  if (sub.status !== 'active' && sub.status !== 'trialing') return null;
+  return subscriptionPeriod(sub);
+}
+
+function sharedBinding(users, userId, customer, subscription) {
+  return Object.entries(users).some(([otherId, other]) => otherId !== userId &&
+    ((customer && other.stripe_customer_id === customer) ||
+     (subscription && other.stripe_subscription_id === subscription)));
+}
+
+function billingBindingIn(users, userId) {
+  const user = users[userId];
+  const customer = user?.stripe_customer_id || null;
+  const subscription = user?.stripe_subscription_id || null;
+  if ((subscription && !customer) || sharedBinding(users, userId, customer, subscription)) {
+    throw Object.assign(new Error('Your billing account needs review before checkout or billing changes.'), {
+      code: 'BILLING_BINDING_CONFLICT',
+    });
+  }
+  return { customer, subscription };
+}
+
+async function billingBindingFor(userId) {
+  return billingBindingIn((await loadBillingDb()).users, userId);
+}
+
+export function paidPeriodNeedsRefresh(user) {
+  if (!user?.stripe_subscription_id || !['plus', 'starter', 'growth', 'pro', 'team'].includes(user.tier)) return false;
+  const end = Date.parse(user.period_end);
+  return !Number.isFinite(end) || end <= Date.now();
+}
+
+export async function refreshPaidPeriodIfNeeded(userId, users) {
+  const stored = users[userId];
+  if (!paidPeriodNeedsRefresh(stored)) return;
+  let period;
+  try {
+    const binding = billingBindingIn(users, userId);
+    const stripe = await getStripe();
+    if (!stripe) return;
+    period = await readBoundPeriod(stripe, userId, binding.customer, binding.subscription);
+  } catch {
+    // Keep the last stored plan and dates. The next summary request can retry.
+    return;
+  }
+  const now = Date.now();
+  if (!period || period.start * 1000 > now || period.end * 1000 <= now) return;
+  await mutateBillingDb(db => {
+    const current = db.users[userId];
+    if (!current || current.tier !== stored.tier || current.period_end !== stored.period_end ||
+        current.period_start !== stored.period_start) return;
+    if (current.stripe_customer_id !== stored.stripe_customer_id ||
+        current.stripe_subscription_id !== stored.stripe_subscription_id ||
+        sharedBinding(db.users, userId, current.stripe_customer_id, current.stripe_subscription_id)) return;
+    applySubscriptionPeriod(current, period);
+  });
 }
 
 /**
  * Create a Stripe Checkout Session for a subscription or one-time pack purchase.
  *
- * @param {{ priceId: string, userId: string, successUrl: string, cancelUrl: string, mode: 'subscription'|'payment', customerEmail?: string|null, stripeCustomerId?: string|null }} opts
+ * @param {{ priceId: string, userId: string, successUrl: string, cancelUrl: string, mode: 'subscription'|'payment', customerEmail?: string|null }} opts
  * @returns {Promise<{ url: string }>}
  */
-export async function createCheckoutSession({ priceId, userId, successUrl, cancelUrl, mode, customerEmail, stripeCustomerId }) {
+export async function createCheckoutSession({ priceId, userId, successUrl, cancelUrl, mode, customerEmail }) {
   const stripe = await getStripe();
   if (!stripe) throw Object.assign(new Error('Stripe is not configured (STRIPE_SECRET_KEY missing)'), { code: 'NOT_CONFIGURED' });
+
+  const { customer, subscription } = await billingBindingFor(userId);
+  if (mode === 'subscription' && subscription) {
+    const portal = await stripe.billingPortal.sessions.create({ customer, return_url: cancelUrl });
+    return { url: portal.url };
+  }
 
   const sessionParams = {
     mode,
@@ -173,12 +289,13 @@ export async function createCheckoutSession({ priceId, userId, successUrl, cance
     success_url: successUrl,
     cancel_url: cancelUrl,
     client_reference_id: userId,
+    custom_text: { submit: { message: 'This purchase applies to Knowtation account ' + userId + '.' } },
     // Include price_id so the webhook handler can resolve tokens without a line-item expand.
     metadata: { user_id: userId, price_id: priceId },
   };
 
-  if (stripeCustomerId) {
-    sessionParams.customer = stripeCustomerId;
+  if (customer) {
+    sessionParams.customer = customer;
   } else if (customerEmail) {
     sessionParams.customer_email = customerEmail;
   }
@@ -201,9 +318,7 @@ export async function createPortalSession({ userId, returnUrl }) {
   const stripe = await getStripe();
   if (!stripe) throw Object.assign(new Error('Stripe is not configured (STRIPE_SECRET_KEY missing)'), { code: 'NOT_CONFIGURED' });
 
-  const db = await loadBillingDb();
-  const u = db.users[userId];
-  let customerId = u?.stripe_customer_id ?? null;
+  let { customer: customerId } = await billingBindingFor(userId);
 
   if (!customerId) {
     const customer = await stripe.customers.create({
@@ -260,7 +375,7 @@ export async function stripeWebhookHandler(req, res) {
         mutate = await prepareCheckoutMutator(stripe, event.data.object);
         break;
       case 'invoice.paid':
-        mutate = buildInvoicePaidMutator(event.data.object);
+        mutate = await prepareInvoicePaidMutator(stripe, event.data.object, dbPre);
         break;
       case 'customer.subscription.updated': {
         const subId = event.data.object?.id;
@@ -273,13 +388,7 @@ export async function stripeWebhookHandler(req, res) {
       case 'customer.subscription.deleted': {
         const sub = event.data.object;
         const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
-        mutate = (db) => {
-          const uid = findUserIdByCustomerId(db, customerId);
-          if (!uid || !db.users[uid]) return;
-          db.users[uid].tier = 'beta';
-          db.users[uid].stripe_subscription_id = null;
-          db.users[uid].monthly_included_cents = 0;
-        };
+        mutate = (db) => clearEndedSubscription(db, customerId, sub.id);
         break;
       }
       default:
@@ -290,6 +399,7 @@ export async function stripeWebhookHandler(req, res) {
     // Applying the event mutation AND marking it processed in ONE mutateBillingDb call
     // prevents a second load from reading stale data and overwriting the first write.
     await mutateBillingDb((db) => {
+      if (eventAlreadyProcessed(db, event.id)) return;
       if (mutate) mutate(db);
       markEventProcessed(db, event.id);
     });

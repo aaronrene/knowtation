@@ -3,6 +3,7 @@
  */
 import { normalizeBillingUser } from './billing-logic.mjs';
 import fs from 'fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -47,12 +48,6 @@ async function readFromBlob() {
   return normalizeDb(raw);
 }
 
-async function writeToBlob(db) {
-  const store = getBlobStore();
-  if (!store) throw new Error('Netlify Blob store not configured');
-  await store.setJSON(BLOB_KEY, db);
-}
-
 async function readFromFile() {
   const billingFile = billingFilePath();
   try {
@@ -88,37 +83,48 @@ export async function loadBillingDb() {
 }
 
 export async function saveBillingDb(db) {
-  if (getBlobStore()) {
-    await writeToBlob(db);
-  } else {
-    await writeToFile(db);
+  const store = getBlobStore();
+  if (store) {
+    // A caller supplying a whole database may initialize an empty store only.
+    const result = await store.setJSON(BLOB_KEY, db, { onlyIfNew:true });
+    if (!result.modified) throw Error('Existing hosted billing records require a conditional mutation');
+    return;
   }
+  await writeToFile(db);
 }
 
-/**
- * In-process write queue. Serializes all mutateBillingDb calls so that concurrent
- * requests within the same process (tests, local dev, single Netlify function instance)
- * never interleave their read-modify-write cycles.
- *
- * Note: across separate Netlify function instances (cold starts, concurrent invocations
- * handled by different workers) this queue has no effect — the backing Blob store is the
- * only coordination point there. But eliminating in-process races is sufficient to keep
- * CI stable and to prevent data loss during high-throughput local dev.
- */
-let _mutationQueue = Promise.resolve();
+let mutationQueue = Promise.resolve();
 
-/**
- * @param {(db: object) => void} fn - mutates db in place
- */
-export async function mutateBillingDb(fn) {
-  const run = _mutationQueue.then(async () => {
-    const db = await loadBillingDb();
+async function mutateHostedBilling(store, fn) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    // The Lambda-compatible gateway reads through the edge. A stale ETag
+    // loses the conditional write and the caller can retry on contention.
+    const record = await store.getWithMetadata(BLOB_KEY, { type: 'json' });
+    if (record && (!record.etag || !record.data?.users)) throw Error('Invalid hosted billing snapshot');
+    const db = record ? normalizeDb(record.data) : emptyDb();
     fn(db);
     trimEvents(db);
-    await saveBillingDb(db);
+    const condition = record ? { onlyIfMatch:record.etag } : { onlyIfNew:true };
+    const result = await store.setJSON(BLOB_KEY, db, condition);
+    if (result.modified === true) return;
+    if (result.modified !== false) throw Error('Hosted billing write acknowledgement missing');
+    if (attempt < 3) await delay(25 * 2 ** attempt);
+  }
+  throw Error('Hosted billing changed concurrently; retry with a fresh record');
+}
+
+// Mutators may run again after a version conflict. Keep network calls and response
+// writes outside the callback. Each instance serializes local updates as well.
+export function mutateBillingDb(fn) {
+  const store = getBlobStore();
+  const run = mutationQueue.then(async () => {
+    if (store) return mutateHostedBilling(store, fn);
+    const db = await readFromFile();
+    fn(db);
+    trimEvents(db);
+    await writeToFile(db);
   });
-  // Keep the queue alive even if this call throws; errors propagate to the caller, not the chain.
-  _mutationQueue = run.catch(() => {});
+  mutationQueue = run.catch(() => {});
   return run;
 }
 
@@ -154,11 +160,13 @@ export function findUserIdByCustomerId(db, customerId) {
  * @param {string} userId
  * @returns {Promise<void>}
  */
-export async function resetMonthlyTokensIfNeeded(userId) {
+export async function resetMonthlyTokensIfNeeded(userId, snapshot) {
   if (!userId) return;
-  const db = await loadBillingDb();
+  const db = snapshot ?? await loadBillingDb();
   const u = db.users[userId];
-  if (!u) return;
+  // Stripe supplies the billing period for a bound subscription. Rolling a
+  // local calendar month here could hide a missed renewal from reconciliation.
+  if (!u || u.stripe_subscription_id) return;
 
   const periodEnd = u.period_end ? new Date(u.period_end) : null;
   if (!periodEnd || isNaN(periodEnd.getTime())) return;
@@ -168,7 +176,7 @@ export async function resetMonthlyTokensIfNeeded(userId) {
 
   await mutateBillingDb((dbMut) => {
     const user = dbMut.users[userId];
-    if (!user) return;
+    if (!user || user.stripe_subscription_id) return;
 
     const pe = new Date(user.period_end);
     if (isNaN(pe.getTime()) || now <= pe) return;

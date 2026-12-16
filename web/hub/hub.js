@@ -6846,22 +6846,20 @@
 
     const normalized =
       currentTier === 'starter' ? 'plus'
-      : (currentTier === 'beta' || !TIER_ORDER.includes(currentTier)) ? 'free'
+      : currentTier === 'beta' ? 'free'
       : currentTier;
     const currentRank = TIER_ORDER.indexOf(normalized);
 
     const cards = TIER_PLAN_DATA.map(({ tier, price, searches, indexJobs, notes, consolidations }) => {
       const rank = TIER_ORDER.indexOf(tier);
       const isCurrent = rank === currentRank;
-      const isUpgrade = rank > currentRank && stripeConfigured && tier !== 'free';
+      const isUpgrade = currentRank >= 0 && !hasSub && rank > currentRank && stripeConfigured && tier !== 'free';
 
       let ctaHtml = '';
       if (isCurrent) {
         ctaHtml = '<span class="billing-plan-current-badge">Current plan</span>';
       } else if (isUpgrade) {
-        const label = hasSub
-          ? 'Upgrade to ' + (TIER_LABELS[tier] || tier) + ' \u2192'
-          : 'Get ' + (TIER_LABELS[tier] || tier) + ' \u2192';
+        const label = 'Get ' + (TIER_LABELS[tier] || tier) + ' \u2192';
         ctaHtml =
           '<button type="button" class="billing-plan-upgrade-btn" data-tier="' +
           tier + '">' + label + '</button>';
@@ -6910,11 +6908,16 @@
    * @param {{ price_id?: string, tier?: string }} opts
    */
   async function redirectToCheckout(opts) {
+    const accountId = el('billing-account-id')?.textContent;
+    if (!accountId || !el('billing-account') || el('billing-account').hidden) {
+      throw new Error('Refresh Billing to confirm your Hub account before checkout.');
+    }
     const resp = await api('/api/v1/billing/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...opts,
+        expected_account_id: accountId,
         success_url: window.location.origin + window.location.pathname + '?open=billing&checkout=success',
         cancel_url: window.location.origin + window.location.pathname + '?open=billing',
       }),
@@ -6967,7 +6970,18 @@
     if (msg) msg.textContent = '';
     if (refreshBtn) setButtonBusy(refreshBtn, true, 'Loading…');
 
+    const accountRow = el('billing-account');
+    const accountId = el('billing-account-id');
+    function showBillingAccount(id) {
+      if (!accountRow || !accountId) return false;
+      accountId.textContent = id || '';
+      accountRow.hidden = !accountId.textContent;
+      return !accountRow.hidden;
+    }
+    showBillingAccount('');
+
     const setDash = () => {
+      showBillingAccount('');
       tierEl.textContent = '—';
       tierEl.className = 'billing-plan-badge tier-beta';
       if (searchesUsedEl) searchesUsedEl.textContent = '—';
@@ -6992,7 +7006,7 @@
       const consolIncReset = el('billing-consol-included');
       if (consolUsedReset) consolUsedReset.textContent = '—';
       if (consolIncReset) consolIncReset.textContent = '—';
-      renderBillingPlanGrid('beta', false, false);
+      renderBillingPlanGrid(null, false, false);
     };
 
     if (!token) {
@@ -7004,7 +7018,11 @@
 
     try {
       const d = await api('/api/v1/billing/summary');
-      const tier = d.tier != null ? String(d.tier) : 'beta';
+      if (!d?.tier) throw new Error('Hub could not confirm your billing plan.');
+      const tier = String(d.tier);
+
+      const accountVisible = showBillingAccount(d.account_id);
+      const checkoutReady = Boolean(d.stripe_configured && accountVisible);
 
       // Plan badge
       tierEl.textContent = TIER_LABELS[tier] || tier;
@@ -7013,13 +7031,14 @@
       // Renewal date
       if (renewalEl) {
         const pe = d.period_end;
-        renewalEl.textContent = pe ? 'renews ' + String(pe).slice(0, 10) : '';
+        renewalEl.textContent = d.renewal_unverified ? 'Renewal unverified. Refresh to try again.'
+          : pe ? 'renews ' + String(pe).slice(0, 10) : '';
       }
 
       // Plan comparison grid
       const hasSub = Boolean(d.has_active_subscription);
       const isFreeTier = tier === 'free' || tier === 'beta';
-      renderBillingPlanGrid(tier, hasSub, Boolean(d.stripe_configured));
+      renderBillingPlanGrid(tier, hasSub, checkoutReady);
 
       // Legacy upgrade button stays hidden (grid handles upgrades now)
       if (upgradeBtn) upgradeBtn.style.display = 'none';
@@ -7098,12 +7117,12 @@
 
       // Pack section: only show pack purchase when Stripe is configured and user has a paid plan
       if (packSection) {
-        const showPacks = d.stripe_configured && !isFreeTier && hasSub;
+        const showPacks = checkoutReady && !isFreeTier && hasSub;
         packSection.style.display = showPacks ? '' : 'none';
       }
 
       if (msg) {
-        msg.textContent = '';
+        msg.textContent = d.stripe_configured && !checkoutReady ? 'Checkout is unavailable until Hub confirms your account.' : '';
         msg.className = 'settings-intro small muted';
       }
     } catch (e) {
