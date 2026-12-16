@@ -134,7 +134,7 @@ async function prepareCheckoutMutator(stripe, session) {
         });
         resolvedPriceId = lineItems.data?.[0]?.price?.id ?? null;
       } catch (e) {
-        console.error('[billing] listLineItems failed for session', session.id, e?.message);
+        console.error('[billing] Stripe checkout line item lookup failed');
       }
     }
 
@@ -358,7 +358,7 @@ export async function stripeWebhookHandler(req, res) {
   try {
     event = stripe.webhooks.constructEvent(req.body, sig, secret);
   } catch (err) {
-    return res.status(400).json({ error: `Webhook signature: ${err.message}`, code: 'BAD_REQUEST' });
+    return res.status(400).json({ error: 'Invalid webhook signature', code: 'BAD_REQUEST' });
   }
 
   try {
@@ -406,7 +406,7 @@ export async function stripeWebhookHandler(req, res) {
 
     return res.json({ received: true });
   } catch (e) {
-    console.error('[billing] webhook handler error', e);
+    console.error('[billing] webhook processing failed');
     return res.status(500).json({ error: 'Webhook processing failed', code: 'SERVER_ERROR' });
   }
 }
