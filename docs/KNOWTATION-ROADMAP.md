@@ -24,6 +24,16 @@ board: `~/scooling/docs/OVERSEER-HANDOVER.md` + `~/scooling/docs/ROADMAP.md`. Wh
 about **product order**, Scooling wins. When they disagree about **Knowtation's own security or
 authorization behavior**, this board wins.
 
+## Note map reading decisions · December 16, 2026
+
+Signed-in Explore puts **Connections** directly below the matched-note count. In the 42-note view that prompted the change, readers previously had to pass 40 individual Open buttons to reach the only relationship sentence.
+
+| Idea | When it would earn a place |
+| --- | --- |
+| Per-note connection filter | At the next map reading session, ask a reader to find every connection touching one busy note while keeping the overview in view. If they miss connections or have to scan the whole list, try a “Connections for this note” choice. Show which note the list covers and give readers a way back to all connections. |
+| Line inspector | In that same session, point to a line and ask what it means. If the reader struggles to find the right sentence, try letting them select the line to reveal its existing sentence. Check that they can pick the right relationship when two notes have more than one. |
+| Map history | A reader can follow a link back one step today. Watch someone follow several notes and try to resume where they started. If they lose their place, try one Back action that restores the previous note and map view. The existing snapshot comparison already covers how the vault changed over time. |
+
 ## Phase Model Key
 
 | Label | Meaning |

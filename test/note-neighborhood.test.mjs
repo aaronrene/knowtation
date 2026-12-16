@@ -747,6 +747,31 @@ describe('note map unit', () => {
     assert.equal(html.includes('data-open-path="tag:'), false);
   });
 
+  it('puts Connections immediately after the matched count in signed-in Explore', async () => {
+    const { parseHTML } = await import('linkedom');
+    const picture = shapeVaultPicture({
+      vaultId: 'alpha',
+      mode: 'explore',
+      focus: 'alone.md',
+      graph: {
+        nodes: ['alone.md', 'source.md', 'target.md'].map((path) => ({ path, vaultId: 'alpha' })),
+        edges: [{ from: 'source.md', to: 'target.md', type: 'markdown' }],
+      },
+    });
+    const { document } = parseHTML(noteMapHtml(picture, { openNotes: true }));
+    const count = document.querySelector('.note-map-matched');
+    const fold = count.nextElementSibling;
+    assert.equal(count.textContent, '3 notes matched');
+    assert.equal(fold.querySelector('summary')?.textContent, 'Connections 1');
+    assert.equal(document.querySelectorAll('.note-map-list').length, 1);
+    const actions = document.querySelectorAll('.note-map-copy button[data-open-path]');
+    assert.deepEqual([...actions].map((button) => button.dataset.openPath), [
+      'alone.md', // Primary Open button for the focus.
+      'source.md', 'target.md', // Endpoints in the connection sentence.
+      'alone.md', // Isolated-note navigation.
+    ]);
+  });
+
   it('walks one causal or follows step and expands that circle once', async () => {
     assert.deepEqual(expandQuerySelections('left.md'), ['left.md']);
     assert.deepEqual(expandQuerySelections(['b.md', 'a.md']), ['b.md', 'a.md']);
