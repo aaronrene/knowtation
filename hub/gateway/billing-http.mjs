@@ -5,11 +5,12 @@ import {
   billingEnforced,
   COST_BREAKDOWN,
   INDEXING_TOKENS_POLICY,
-  MONTHLY_INCLUDED_CENTS_BY_TIER,
   NOTE_CAP_BY_TIER,
 } from './billing-constants.mjs';
 import {
   defaultUserRecord,
+  effectiveProductTier,
+  effectiveMonthlyIncludedCents,
   effectiveMonthlyIndexingTokensIncluded,
   effectiveMonthlySearchesIncluded,
   effectiveMonthlyIndexJobsIncluded,
@@ -20,18 +21,14 @@ import {
 import { loadBillingDb, resetMonthlyTokensIfNeeded, mutateBillingDb } from './billing-store.mjs';
 import { paidPeriodNeedsRefresh, refreshPaidPeriodIfNeeded } from './billing-stripe.mjs';
 
-function effectiveMonthlyIncludedCents(u) {
-  if (u.tier === 'free') return MONTHLY_INCLUDED_CENTS_BY_TIER.free ?? 0;
-  return Math.max(0, Math.floor(Number(u.monthly_included_cents) || 0));
-}
-
-export async function handleBillingSummary(req, res, getUserId, getBillingEmail) {
+export async function handleBillingSummary(req, res, getUserId, getBillingEmail, canManageInternalPro) {
   const uid = getUserId(req);
   if (!uid) return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
 
   const snapshot = await loadBillingDb();
+  let statusReadOk = true;
   if (snapshot.users[uid]?.stripe_subscription_id) {
-    await refreshPaidPeriodIfNeeded(uid, snapshot.users);
+    statusReadOk = await refreshPaidPeriodIfNeeded(uid, snapshot.users, req.query?.refresh === '1');
   } else {
     await resetMonthlyTokensIfNeeded(uid, snapshot);
   }
@@ -56,17 +53,21 @@ export async function handleBillingSummary(req, res, getUserId, getBillingEmail)
   const db = await loadBillingDb();
   const u = normalizeBillingUser(db.users[uid] || defaultUserRecord(uid));
 
-  const tier = u.tier || 'beta';
+  const tier = effectiveProductTier(u);
   const noteCapRaw = NOTE_CAP_BY_TIER[tier];
   const noteCap = noteCapRaw === undefined ? null : noteCapRaw;
 
   return res.json({
     account_id: uid,
+    billing_tier: u.tier || 'beta',
+    internal_pro: u.internal_pro === true,
+    can_manage_internal_pro: canManageInternalPro?.(req, uid) === true,
     account_email: getBillingEmail?.(req, uid) ?? null,
     tier,
     period_start: u.period_start,
     period_end: u.period_end,
-    renewal_unverified: paidPeriodNeedsRefresh(u),
+    scheduled_end_at: u.stripe_subscription_id ? u.scheduled_end_at ?? null : null,
+    renewal_unverified: Boolean(u.stripe_subscription_id) && (!statusReadOk || paidPeriodNeedsRefresh(u)),
     monthly_included_cents: u.monthly_included_cents,
     monthly_included_effective_cents: effectiveMonthlyIncludedCents(u),
     monthly_used_cents: u.monthly_used_cents,

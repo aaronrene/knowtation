@@ -150,16 +150,15 @@ export function findUserIdByCustomerId(db, customerId) {
   return null;
 }
 
-/**
- * If the user's billing period has expired, reset monthly_indexing_tokens_used to 0 and
- * advance period_start / period_end by one calendar month.
- *
- * This is a client-side guard for cases where the `invoice.paid` webhook is delayed or missed.
- * It does NOT reset the credit (cents) ledger — that is handled by the Stripe invoice webhook.
- *
- * @param {string} userId
- * @returns {Promise<void>}
- */
+/** Shift a UTC billing boundary, clamping the day to the end of shorter months. */
+function monthBoundary(anchor, offset) {
+  const date = new Date(anchor);
+  date.setUTCMonth(anchor.getUTCMonth() + offset + 1, 0);
+  date.setUTCDate(Math.min(anchor.getUTCDate(), date.getUTCDate()));
+  return date;
+}
+
+/** Reset elapsed local usage windows. Bound subscriptions use Stripe's period. */
 export async function resetMonthlyTokensIfNeeded(userId, snapshot) {
   if (!userId) return;
   const db = snapshot ?? await loadBillingDb();
@@ -168,31 +167,36 @@ export async function resetMonthlyTokensIfNeeded(userId, snapshot) {
   // local calendar month here could hide a missed renewal from reconciliation.
   if (!u || u.stripe_subscription_id) return;
 
-  const periodEnd = u.period_end ? new Date(u.period_end) : null;
-  if (!periodEnd || isNaN(periodEnd.getTime())) return;
-
   const now = new Date();
-  if (now <= periodEnd) return;
+  const currentMonth = now.toISOString().slice(0, 7);
+  function needsReset(user) {
+    if (!user || user.stripe_subscription_id) return false;
+    if (user.period_end) return now.getTime() > Date.parse(user.period_end);
+    return user.internal_pro === true && user.internal_pro_usage_month !== currentMonth;
+  }
+  if (!needsReset(u)) return;
 
   await mutateBillingDb((dbMut) => {
     const user = dbMut.users[userId];
-    if (!user || user.stripe_subscription_id) return;
+    if (!needsReset(user)) return;
 
-    const pe = new Date(user.period_end);
-    if (isNaN(pe.getTime()) || now <= pe) return;
-
-    // Reset all monthly counters.
+    // Grant-only accounts use calendar months for usage, independent of Stripe dates.
+    if (!user.period_end) {
+      const previousMonth = user.internal_pro_usage_month;
+      user.internal_pro_usage_month = currentMonth;
+      if (!previousMonth) return;
+    }
     user.monthly_indexing_tokens_used = 0;
     user.monthly_used_cents = 0;
     user.monthly_searches_used = 0;
     user.monthly_index_jobs_used = 0;
     user.monthly_consolidation_jobs_used = 0;
-
-    // Advance period by one month.
-    const newStart = new Date(pe);
-    const newEnd = new Date(pe);
-    newEnd.setMonth(newEnd.getMonth() + 1);
-    user.period_start = newStart.toISOString();
-    user.period_end = newEnd.toISOString();
+    if (!user.period_end) return;
+    const anchor = new Date(user.period_end);
+    let elapsed = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12
+      + now.getUTCMonth() - anchor.getUTCMonth();
+    if (monthBoundary(anchor, elapsed) > now) elapsed--;
+    user.period_start = monthBoundary(anchor, elapsed).toISOString();
+    user.period_end = monthBoundary(anchor, elapsed + 1).toISOString();
   });
 }

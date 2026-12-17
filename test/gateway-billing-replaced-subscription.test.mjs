@@ -45,6 +45,6 @@ test('terminal Stripe deliveries affect only the subscription still bound to the
   }
   const ended = await deliver('customer.subscription.deleted', activeId, 'evt_current');
   assert.equal(ended.stripe_subscription_id, null);
-  assert.equal(ended.tier, 'beta');
-  assert.equal(ended.monthly_included_cents, 0);
+  assert.equal(ended.tier, 'free');
+  assert.equal(ended.monthly_included_cents, 300);
 });

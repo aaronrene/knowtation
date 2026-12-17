@@ -2271,7 +2271,54 @@ const metadataBulkHandlers = createMetadataBulkHandlers({
 
 app.get('/api/v1/billing/summary', (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return handleBillingSummary(req, res, getUserId, billingEmailFor);
+  return handleBillingSummary(req, res, getUserId, billingEmailFor, canManageInternalPro);
+});
+
+function canManageInternalPro(req, uid) {
+  if (!uid || !adminUserIdsSet.has(uid)) return false;
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith('Bearer ')) return false;
+  const verified = verifyHumanSessionAccessToken(auth.slice(7), SESSION_SECRET, SESSION_SECRET_PREVIOUS);
+  return verified.ok && verified.payload.sub === uid;
+}
+
+app.post('/api/v1/admin/billing/internal-pro', async (req, res) => {
+  const actor = getUserId(req);
+  if (!actor) return res.status(401).json({ error: 'Sign in to manage internal access.' });
+  if (!canManageInternalPro(req, actor)) {
+    return res.status(403).json({ error: 'Only a signed-in gateway administrator can manage internal access.' });
+  }
+
+  const { user_id: target, action } = req.body || {};
+  if (typeof target !== 'string' || !/^[a-z][a-z0-9_-]{0,30}:[A-Za-z0-9._-]{1,255}$/.test(target)
+      || (action !== 'grant' && action !== 'revoke')) {
+    return res.status(400).json({ error: 'Enter the exact Hub user ID and select grant or revoke.' });
+  }
+
+  const enabled = action === 'grant';
+  const at = new Date().toISOString();
+  try {
+    await mutateBillingDb((db) => {
+      if (!Object.hasOwn(db.users, target)) {
+        throw Object.assign(new Error('Unknown Hub user ID'), { code: 'UNKNOWN_BILLING_USER' });
+      }
+      const user = db.users[target];
+      if ((user.internal_pro === true) === enabled) return;
+      user.internal_pro = enabled;
+      user.internal_pro_history ??= [];
+      user.internal_pro_history.push({ action, actor, at });
+      if (enabled && !user.stripe_subscription_id && !user.period_end && !user.internal_pro_usage_month) {
+        user.internal_pro_usage_month = at.slice(0, 7);
+      }
+    });
+  } catch (err) {
+    if (err.code === 'UNKNOWN_BILLING_USER') {
+      return res.status(404).json({ error: 'Unknown Hub user ID. Ask the recipient to open Settings → Billing first.' });
+    }
+    console.error('[admin/billing/internal-pro] billing update failed');
+    return res.status(503).json({ error: 'Could not save internal access. Please retry.' });
+  }
+  return res.json({ user_id: target, internal_pro: enabled });
 });
 
 /**

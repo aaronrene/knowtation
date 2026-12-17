@@ -26,12 +26,24 @@ import {
   HOSTED_CONSOL_LLM_TOKENS_MAX,
 } from '../../lib/hosted-consolidation-advanced.mjs';
 
+/** The internal grant changes product access independently of the Stripe subscription. */
+export function effectiveProductTier(user) {
+  return user?.internal_pro === true ? 'pro' : user?.tier || 'beta';
+}
+
+export function effectiveMonthlyIncludedCents(user) {
+  const base = user.tier === 'free'
+    ? MONTHLY_INCLUDED_CENTS_BY_TIER.free
+    : Math.max(0, Math.floor(Number(user.monthly_included_cents) || 0));
+  return user.internal_pro === true ? Math.max(base, MONTHLY_INCLUDED_CENTS_BY_TIER.pro) : base;
+}
+
 /**
  * @param {object} u - Billing user record
  * @returns {number|null} null = unlimited (beta or pro)
  */
 export function effectiveMonthlyIndexingTokensIncluded(u) {
-  const tier = String(u?.tier || 'beta');
+  const tier = effectiveProductTier(u);
   if (tier === 'beta') return null;
   const val = MONTHLY_INDEXING_TOKENS_INCLUDED_BY_TIER[tier];
   if (val === null || val === undefined) return null;
@@ -107,7 +119,7 @@ export function normalizeBillingUser(u) {
  * @returns {number|null} null = unlimited
  */
 export function effectiveMonthlySearchesIncluded(u) {
-  const tier = String(u?.tier || 'beta');
+  const tier = effectiveProductTier(u);
   const val = MONTHLY_SEARCHES_INCLUDED_BY_TIER[tier];
   return val === undefined ? null : val;
 }
@@ -117,7 +129,7 @@ export function effectiveMonthlySearchesIncluded(u) {
  * @returns {number|null} null = unlimited
  */
 export function effectiveMonthlyIndexJobsIncluded(u) {
-  const tier = String(u?.tier || 'beta');
+  const tier = effectiveProductTier(u);
   const val = MONTHLY_INDEX_JOBS_INCLUDED_BY_TIER[tier];
   return val === undefined ? null : val;
 }
@@ -127,7 +139,7 @@ export function effectiveMonthlyIndexJobsIncluded(u) {
  * @returns {number|null} null = unlimited; 0 = no hosted consolidation on this tier
  */
 export function effectiveMonthlyConsolidationPassesIncluded(u) {
-  const tier = String(u?.tier || 'beta');
+  const tier = effectiveProductTier(u);
   const val = CONSOLIDATION_PASSES_BY_TIER[tier];
   return val === undefined ? null : val;
 }
@@ -173,13 +185,9 @@ export function tryDeduct(user, costCents) {
   const cost = Math.max(0, Math.floor(Number(costCents) || 0));
   if (cost === 0) return { ok: true };
 
-  if (user.tier === 'beta') return { ok: true };
+  if (effectiveProductTier(user) === 'beta') return { ok: true };
 
-  if (user.tier === 'free') {
-    user.monthly_included_cents = MONTHLY_INCLUDED_CENTS_BY_TIER.free ?? 0;
-  }
-
-  const included = Math.max(0, Math.floor(Number(user.monthly_included_cents) || 0));
+  const included = effectiveMonthlyIncludedCents(user);
   const used = Math.max(0, Math.floor(Number(user.monthly_used_cents) || 0));
   const addon = Math.max(0, Math.floor(Number(user.addon_cents) || 0));
 

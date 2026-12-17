@@ -71,6 +71,22 @@ For a Google purchase, Hub Billing displays the signed-in account’s verified e
 
 **Checkout metadata:** Subscription and pack Checkout Sessions should include **`metadata.user_id`** (Hub JWT `sub`). Pack sessions should include **`metadata.credits_cents`** (e.g. `1000` for $10) or use a mapped **Price** id above.
 
+## Give a staff member Internal Pro
+
+Use Internal Pro when someone needs Pro features at no charge. No Stripe checkout or coupon is required. A person who only needs to administer the Hub can keep their current plan. Issuing a grant to someone with a paid subscription does not cancel their billing.
+
+1. Have the recipient sign in to their intended Hub account, open **Settings → Billing** once, then copy **Settings → Backup → Your user ID**.
+2. Sign in as a gateway billing administrator listed in `HUB_ADMIN_USER_IDS`. Open **Settings → Billing → Internal Pro grants**.
+3. Paste the full recipient ID, select **Grant Pro**, check the ID in the confirmation and confirm.
+4. Have the recipient refresh Billing. Their billing plan is still visible, with **Internal Pro** shown as staff access at no charge.
+5. To remove the grant, enter the same ID under **Internal Pro grants**, select **Revoke Pro** and confirm. The account's own plan determines its access again.
+
+## Verify a scheduled cancellation
+
+Open **Settings → Billing → Refresh** on the account named as the purchase recipient. A Plus subscription canceled at period end should show **Canceled. Plus ends December 28, 2026.** when that is the end date Stripe returns. Plus remains available until the end of the paid period. After Stripe confirms termination, the billing plan is Free. A separate Internal Pro grant continues to apply until a billing administrator revokes it.
+
+For a live check, compare the recipient, plan and end date in the Hub with the same subscription in the Stripe portal. After the cutoff, check Free limits on the original account before starting another subscription there. Stripe documents the two subscription events used for scheduling and final cancellation. [Stripe cancellation events](https://docs.stripe.com/billing/subscriptions/cancel#identify-cancellation-events)
+
 ## Google OAuth — redirect URI (fixes `redirect_uri_mismatch`)
 
 Passport uses **`callbackURL = HUB_BASE_URL + '/auth/callback/google'`** (not `/api/v1/...`). The full Node Hub under `hub/server.mjs` uses `/api/v1/auth/callback/google`; the gateway does **not**.

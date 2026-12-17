@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { getStripe, stripeWebhookHandler } from '../hub/gateway/billing-stripe.mjs';
+import { getStripe, refreshUsagePeriodIfNeeded, stripeWebhookHandler } from '../hub/gateway/billing-stripe.mjs';
 import { loadBillingDb, mutateBillingDb, resetMonthlyTokensIfNeeded, saveBillingDb } from '../hub/gateway/billing-store.mjs';
 import { handleBillingSummary } from '../hub/gateway/billing-http.mjs';
 
@@ -133,8 +133,8 @@ async function expiredAccount(t) {
   return { ...result, start, end, staleEnd };
 }
 
-async function summary(uid = owner) {
-  return handleBillingSummary({}, { json: value => value }, () => uid);
+async function summary(uid = owner, query = {}) {
+  return handleBillingSummary({ query }, { json: value => value }, () => uid);
 }
 
 test('opening Billing repairs a missed renewal once; other usage paths preserve the expired date', async t => {
@@ -246,4 +246,79 @@ test('a subscription checkout grants access only to the consistent Hub owner and
   assert.equal((await loadBillingDb()).users[buyer].tier, 'plus');
   assert.deepEqual((await loadBillingDb()).users[owner], before[owner]);
   assert.equal((await deliver(event, session, 'evt_mismatch')).duplicate, true);
+});
+
+
+test('Billing recovers a preexisting cancellation, keeps Plus, and verifies portal changes on Refresh', async t => {
+  const { sub, retrieve, end, start } = await expiredAccount(t);
+  Object.assign(sub, { cancel_at_period_end: true, cancel_at: null });
+  await mutateBillingDb(db => {
+    Object.assign(db.users[owner], { period_start: iso(start), period_end: iso(end) });
+  });
+  const scheduled = await summary();
+  assert.equal(scheduled.tier, 'plus');
+  assert.equal(scheduled.scheduled_end_at, iso(end));
+  assert.equal(scheduled.renewal_unverified, false);
+  assert.equal(scheduled.monthly_used_cents, 123);
+  await summary();
+  assert.equal(retrieve.mock.callCount(), 1);
+  sub.cancel_at_period_end = false;
+  retrieve.mock.mockImplementationOnce(async () => { throw Error('temporarily unavailable'); });
+  assert.equal((await summary(owner, { refresh: '1' })).renewal_unverified, true);
+  const resumed = await summary(owner, { refresh: '1' });
+  assert.equal(resumed.scheduled_end_at, null);
+  assert.equal(resumed.renewal_unverified, false);
+  assert.equal(resumed.tier, 'plus');
+});
+
+test('verified subscription updates apply the current custom cancellation date and remove it on reactivation', async t => {
+  const { sub, deliver, read, end } = await expiredAccount(t);
+  sub.cancel_at = end - 86400;
+  await deliver('customer.subscription.updated', { id: subscription }, 'evt_schedule');
+  assert.equal((await read()).scheduled_end_at, iso(sub.cancel_at));
+  sub.cancel_at = null;
+  await deliver('customer.subscription.updated', { id: subscription, cancel_at_period_end: true }, 'evt_late_schedule');
+  const active = await summary();
+  assert.equal(active.scheduled_end_at, null);
+  assert.equal(active.renewal_unverified, false);
+});
+
+test('first usage after a scheduled end recovers a missed deletion without erasing purchased balances', async t => {
+  const { sub, retrieve, read } = await expiredAccount(t);
+  sub.status = 'canceled';
+  await mutateBillingDb(db => {
+    Object.assign(db.users[owner], { scheduled_end_at: iso(Math.floor(Date.now() / 1000) - 1),
+      addon_cents: 600, pack_consolidation_passes_balance: 3 });
+  });
+  await refreshUsagePeriodIfNeeded(owner);
+  const ended = await read();
+  assert.equal(ended.tier, 'free');
+  assert.equal(ended.stripe_subscription_id, null);
+  assert.equal(ended.stripe_customer_id, customer);
+  assert.equal(ended.scheduled_end_at, null);
+  assert.equal(ended.pack_indexing_tokens_balance, 10);
+  assert.equal(ended.pack_consolidation_passes_balance, 3);
+  assert.equal(ended.addon_cents, 600);
+  assert.equal(ended.monthly_used_cents, 0);
+  assert.equal(retrieve.mock.callCount(), 1);
+});
+
+
+test('a late paid read during deletion preserves the Free base plan and independent staff access', async t => {
+  const { sub, retrieve, deliver, start, end } = await expiredAccount(t);
+  await mutateBillingDb(db => {
+    Object.assign(db.users[owner], { period_start: iso(start), period_end: iso(end),
+      internal_pro: true, internal_pro_history: [{ action: 'grant', actor: 'admin' }] });
+  });
+  retrieve.mock.mockImplementationOnce(async () => {
+    await deliver('customer.subscription.deleted', { id: subscription, customer }, 'evt_ended_during_read');
+    return sub;
+  });
+  const result = await summary();
+  assert.equal(result.billing_tier, 'free');
+  assert.equal(result.tier, 'pro');
+  assert.equal(result.monthly_included_effective_cents, 2500);
+  assert.equal(result.has_active_subscription, false);
+  assert.equal(result.scheduled_end_at, null);
+  assert.equal(result.pack_indexing_tokens_balance, 10);
 });
