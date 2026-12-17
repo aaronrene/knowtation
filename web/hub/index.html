@@ -1705,6 +1705,8 @@ Your note body here.</pre>
               <span id="billing-renewal" class="muted small" style="margin-left: 0.25rem;"></span>
             </div>
 
+            <p id="billing-internal-access" class="settings-intro" hidden><strong>Internal Pro</strong> · Staff access at no charge</p>
+
             <!-- Plan comparison grid (populated by hub.js) -->
             <div id="billing-plan-grid" class="billing-plan-grid"></div>
 
@@ -1814,6 +1816,17 @@ Your note body here.</pre>
             </div>
 
             <hr class="settings-hr">
+            <section id="billing-grant-admin" hidden aria-labelledby="billing-grant-title">
+              <h3 id="billing-grant-title" class="settings-h3">Internal Pro grants</h3>
+              <p class="settings-intro small">Ask the recipient to open Billing once and copy their user ID from Settings → Backup.</p>
+              <label for="billing-grant-target" class="settings-label">Recipient’s Hub user ID</label>
+              <input type="text" id="billing-grant-target" class="settings-input" placeholder="google:…" autocomplete="off" spellcheck="false">
+              <div class="billing-cta-row">
+                <button type="button" id="billing-grant-add" class="btn-secondary">Grant Pro</button>
+                <button type="button" id="billing-grant-revoke" class="btn-secondary">Revoke Pro</button>
+              </div>
+              <p id="billing-grant-msg" class="settings-intro small" role="status"></p>
+            </section>
             <p class="settings-intro small" id="billing-indexing-policy" style="display:none;"></p>
             <p class="settings-intro small muted">Self-hosted Hub (no gateway) does not expose this API — use the hosted Hub or <code>GET /api/v1/billing/summary</code> for operators.</p>
 
@@ -2718,6 +2731,6 @@ knowtation propose --hub http://localhost:3333 --path inbox/idea.md --body "..."
     globalThis.reflowExtractedText = reflowExtractedText;
   </script>
   <script type="module" src="hub-import-zip-shim.mjs?v=1"></script>
-  <script defer src="hub.js?v=20261217-recipient"></script>
+  <script defer src="hub.js?v=20261217-billing-status"></script>
 </body>
 </html>

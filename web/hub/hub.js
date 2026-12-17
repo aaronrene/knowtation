@@ -6975,8 +6975,20 @@
     window.location.assign(url);
   }
 
+  function billingStatusText(summary, billingTier) {
+    if (summary.renewal_unverified) return 'Billing status unconfirmed. Refresh to try again.';
+    if (!summary.has_active_subscription) return '';
+    const ending = Boolean(summary.scheduled_end_at);
+    const date = new Date(summary.scheduled_end_at || summary.period_end || NaN);
+    if (!Number.isFinite(date.getTime()) || summary.scheduled_end_at === undefined) {
+      return 'Billing status unconfirmed. Refresh to try again.';
+    }
+    const day = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    return ending ? 'Canceled. ' + (TIER_LABELS[billingTier] || billingTier) + ' ends ' + day + '.' : 'Renews ' + day + '.';
+  }
+
   let billingSummaryRequest = 0;
-  async function loadBillingPanel() {
+  async function loadBillingPanel(forceRefresh = false) {
     const request = ++billingSummaryRequest;
     const msg = el('billing-panel-msg');
     const tierEl = el('billing-tier');
@@ -6996,6 +7008,10 @@
     const upgradeBtn = el('btn-billing-upgrade');
     const manageBtn = el('btn-billing-manage');
     const packSection = el('billing-pack-section');
+    const grantAdmin = el('billing-grant-admin');
+    const internalAccess = el('billing-internal-access');
+    if (grantAdmin) grantAdmin.hidden = true;
+    if (internalAccess) internalAccess.hidden = true;
     if (!tierEl || !searchesUsedEl) return;
     if (msg) msg.textContent = '';
     if (refreshBtn) setButtonBusy(refreshBtn, true, 'Loading…');
@@ -7058,29 +7074,31 @@
     }
 
     try {
-      const d = await api('/api/v1/billing/summary', { credentials: 'include' });
+      const d = await api('/api/v1/billing/summary' + (forceRefresh ? '?refresh=1' : ''), { credentials: 'include' });
       if (request !== billingSummaryRequest) return;
       if (!d?.tier) throw new Error('Hub could not confirm your billing plan.');
       const tier = String(d.tier);
+      const billingTier = String(d.billing_tier || tier);
 
       const accountVisible = showBillingAccount(d.account_id, d.account_email);
       const checkoutReady = Boolean(d.stripe_configured && accountVisible);
 
-      // Plan badge
-      tierEl.textContent = TIER_LABELS[tier] || tier;
-      tierEl.className = 'billing-plan-badge ' + (TIER_CSS_CLASSES[tier] || 'tier-beta');
-
-      // Renewal date
-      if (renewalEl) {
-        const pe = d.period_end;
-        renewalEl.textContent = d.renewal_unverified ? 'Renewal unverified. Refresh to try again.'
-          : pe ? 'renews ' + String(pe).slice(0, 10) : '';
+      tierEl.textContent = TIER_LABELS[billingTier] || billingTier;
+      tierEl.className = 'billing-plan-badge ' + (TIER_CSS_CLASSES[billingTier] || 'tier-beta');
+      if (renewalEl) renewalEl.textContent = billingStatusText(d, billingTier);
+      if (internalAccess) internalAccess.hidden = d.internal_pro !== true;
+      if (grantAdmin && d.can_manage_internal_pro === true && d.account_id) {
+        if (grantAdmin.dataset.actor !== d.account_id) {
+          el('billing-grant-target').value = '';
+          el('billing-grant-msg').textContent = '';
+        }
+        grantAdmin.dataset.actor = d.account_id;
+        grantAdmin.hidden = false;
       }
 
-      // Plan comparison grid
       const hasSub = Boolean(d.has_active_subscription);
-      const isFreeTier = tier === 'free' || tier === 'beta';
-      renderBillingPlanGrid(tier, hasSub, checkoutReady);
+      const isFreeTier = billingTier === 'free' || billingTier === 'beta';
+      renderBillingPlanGrid(billingTier, hasSub, checkoutReady && !d.internal_pro);
 
       // Legacy upgrade button stays hidden (grid handles upgrades now)
       if (upgradeBtn) upgradeBtn.style.display = 'none';
@@ -7170,8 +7188,8 @@
           if (returnedCheckout.accountId !== d.account_id) {
             msg.textContent = 'Checkout was started with a different Hub account. Open Billing in that account to see its plan.';
           } else if (returnedCheckout.tier) {
-            if (hasSub && (tier === returnedCheckout.tier || (tier === 'starter' && returnedCheckout.tier === 'plus'))) {
-              msg.textContent = 'Your current plan is ' + (TIER_LABELS[tier] || tier) + '.';
+            if (hasSub && (billingTier === returnedCheckout.tier || (billingTier === 'starter' && returnedCheckout.tier === 'plus'))) {
+              msg.textContent = 'Your current plan is ' + (TIER_LABELS[billingTier] || billingTier) + '.';
             } else {
               msg.textContent = 'Hub has not confirmed that plan yet. If you completed payment, refresh Billing before starting another purchase.';
             }
@@ -7202,8 +7220,47 @@
 
   const btnBillingRefresh = el('btn-billing-refresh');
   if (btnBillingRefresh) {
-    btnBillingRefresh.addEventListener('click', () => loadBillingPanel());
+    btnBillingRefresh.addEventListener('click', () => loadBillingPanel(true));
   }
+
+  async function changeInternalPro(action) {
+    const admin = el('billing-grant-admin');
+    const input = el('billing-grant-target');
+    const msg = el('billing-grant-msg');
+    const grant = el('billing-grant-add');
+    const revoke = el('billing-grant-revoke');
+    if (!admin || admin.hidden || grant.disabled || revoke.disabled) return;
+    const userId = input.value.trim();
+    if (!/^google:\d+$/.test(userId)) {
+      msg.textContent = 'Enter the Google user ID copied from the recipient’s Hub settings.';
+      input.focus();
+      return;
+    }
+    const granting = action === 'grant';
+    if (!window.confirm((granting ? 'Grant Internal Pro to ' : 'Revoke Internal Pro for ') + userId + '?')) return;
+    const actor = admin.dataset.actor;
+    grant.disabled = revoke.disabled = input.disabled = true;
+    msg.textContent = 'Saving…';
+    try {
+      if (displayedBillingAccount() !== actor) throw new Error('Refresh Billing to confirm the administrator account.');
+      const result = await api('/api/v1/admin/billing/internal-pro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, action }),
+      });
+      if (result?.user_id !== userId || result.internal_pro !== granting) throw new Error('Hub could not confirm the change.');
+      if (actor === userId) await loadBillingPanel();
+      if (admin.dataset.actor === actor) {
+        msg.textContent = (granting ? 'Internal Pro granted to ' : 'Internal Pro revoked for ') + userId + '.';
+      }
+    } catch (err) {
+      if (admin.dataset.actor === actor) msg.textContent = err.message || 'Could not update Internal Pro.';
+    } finally {
+      grant.disabled = revoke.disabled = input.disabled = false;
+    }
+  }
+  el('billing-grant-add')?.addEventListener('click', () => changeInternalPro('grant'));
+  el('billing-grant-revoke')?.addEventListener('click', () => changeInternalPro('revoke'));
 
   const btnBillingUpgrade = el('btn-billing-upgrade');
   if (btnBillingUpgrade) {

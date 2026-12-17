@@ -8,14 +8,15 @@ import {
   billingShadowLogEnabled,
   COST_CENTS,
   NOTE_CAP_BY_TIER,
-  CONSOLIDATION_PASSES_BY_TIER,
 } from './billing-constants.mjs';
 import {
   tryDeduct,
   defaultUserRecord,
+  effectiveProductTier,
   effectiveMonthlyConsolidationPassesIncluded,
 } from './billing-logic.mjs';
-import { loadBillingDb, saveBillingDb, resetMonthlyTokensIfNeeded } from './billing-store.mjs';
+import { loadBillingDb, mutateBillingDb } from './billing-store.mjs';
+import { refreshUsagePeriodIfNeeded } from './billing-stripe.mjs';
 import { effectiveRequestPath } from './request-path.mjs';
 
 function operationFromRequest(method, req) {
@@ -58,7 +59,7 @@ function isNoteCreate(method, req) {
  * @returns {{ ok: boolean, code?: string, cap?: number, tier?: string }}
  */
 function checkNoteStorageCap(u, currentNoteCount) {
-  const tier = String(u?.tier || 'beta');
+  const tier = effectiveProductTier(u);
   const cap = NOTE_CAP_BY_TIER[tier] ?? null;
   if (cap === null) return { ok: true };
   if (currentNoteCount >= cap) {
@@ -99,7 +100,7 @@ export async function runBillingGate(req, res, getUserId, opts = {}) {
   if ((isNoteCreate(req.method, req) || opts.operation === 'note_write') && uid) {
     if (billingEnforced() && typeof opts.getNoteCount === 'function') {
       try {
-        await resetMonthlyTokensIfNeeded(uid);
+        await refreshUsagePeriodIfNeeded(uid);
         const db = await loadBillingDb();
         const u = db.users[uid] || defaultUserRecord(uid);
 
@@ -138,74 +139,48 @@ export async function runBillingGate(req, res, getUserId, opts = {}) {
   // Enforcement (blocking) only fires when BILLING_ENFORCE=true.
   if (uid && cost != null && cost > 0) {
     try {
-      await resetMonthlyTokensIfNeeded(uid);
-      const db = await loadBillingDb();
-      const u = db.users[uid] || defaultUserRecord(uid);
-      if (!db.users[uid]) db.users[uid] = u;
-
-      // Increment operation counters unconditionally so Usage this period is always accurate.
-      // NOTE: 'index' job counter is intentionally omitted here — it is incremented atomically
-      // in recordIndexingTokensAfterBridgeIndex (billing-index-usage.mjs) alongside the token
-      // counter in a single mutateBillingDb call. A second write here would race with that call
-      // and risk overwriting the counter back to 0 on Netlify's eventually-consistent Blob store.
-      if (op === 'search') u.monthly_searches_used = Math.max(0, Math.floor(Number(u.monthly_searches_used) || 0)) + 1;
-      if (op === 'consolidation') {
-        u.monthly_consolidation_jobs_used = Math.max(0, Math.floor(Number(u.monthly_consolidation_jobs_used) || 0)) + 1;
-        u.consolidation_last_pass_at = new Date().toISOString();
-      }
-
-      if (billingEnforced()) {
-        // Consolidation-specific cap check.
-        if (op === 'consolidation') {
-          const passCap = effectiveMonthlyConsolidationPassesIncluded(u);
-
-          // Free tier: no hosted consolidation at all.
-          if (passCap !== null && passCap === 0) {
-            res.status(402).json({
+      await refreshUsagePeriodIfNeeded(uid);
+      let rejection;
+      await mutateBillingDb((db) => {
+        rejection = null; // A conditional write retry evaluates the fresh store.
+        const user = db.users[uid] ??= defaultUserRecord(uid);
+        const passesUsed = user.monthly_consolidation_jobs_used || 0;
+        const passCap = effectiveMonthlyConsolidationPassesIncluded(user);
+        const needsPack = op === 'consolidation' && passCap !== null && passesUsed >= passCap;
+        if (billingEnforced()) {
+          if (op === 'consolidation' && passCap === 0) {
+            rejection = {
               error: 'Hosted memory consolidation is not available on the free tier. Upgrade to a paid plan.',
-              code: 'CONSOLIDATION_NOT_AVAILABLE',
-              tier: u.tier || 'free',
-            });
-            return false;
+              code: 'CONSOLIDATION_NOT_AVAILABLE', tier: effectiveProductTier(user),
+            };
+            return;
           }
-
-          // Paid tier with a monthly cap: check if the monthly allotment is exhausted.
-          // NOTE: monthly_consolidation_jobs_used was already incremented above (line ~152),
-          // so the current value reflects the operation being attempted (post-increment).
-          if (passCap !== null) {
-            const passesUsedAfterIncrement = Math.max(0, Math.floor(Number(u.monthly_consolidation_jobs_used) || 0));
-            if (passesUsedAfterIncrement > passCap) {
-              // Monthly exhausted — try to draw one pass from the pack balance.
-              const packPasses = Math.max(0, Math.floor(Number(u.pack_consolidation_passes_balance) || 0));
-              if (packPasses > 0) {
-                u.pack_consolidation_passes_balance = packPasses - 1;
-              } else {
-                // Undo the counter increment so the display stays accurate.
-                u.monthly_consolidation_jobs_used = passesUsedAfterIncrement - 1;
-                res.status(402).json({
-                  error: 'Monthly consolidation passes exhausted. Purchase a token pack to add more.',
-                  code: 'CONSOLIDATION_QUOTA_EXHAUSTED',
-                  tier: u.tier || 'free',
-                  monthly_cap: passCap,
-                  pack_passes_remaining: 0,
-                });
-                return false;
-              }
-            }
+          if (needsPack && !(user.pack_consolidation_passes_balance > 0)) {
+            rejection = {
+              error: 'Monthly consolidation passes exhausted. Purchase a token pack to add more.',
+              code: 'CONSOLIDATION_QUOTA_EXHAUSTED', tier: effectiveProductTier(user),
+              monthly_cap: passCap, pack_passes_remaining: 0,
+            };
+            return;
           }
+          const result = tryDeduct(user, cost);
+          if (!result.ok) {
+            rejection = { error: 'Billing quota exceeded for this operation', code: result.code };
+            return;
+          }
+          if (needsPack) user.pack_consolidation_passes_balance--;
         }
-
-        const result = tryDeduct(u, cost);
-        if (!result.ok) {
-          res.status(402).json({
-            error: 'Billing quota exceeded for this operation',
-            code: result.code || 'QUOTA_EXHAUSTED',
-          });
-          return false;
+        // Index jobs and tokens are counted together after a successful bridge index.
+        if (op === 'search') user.monthly_searches_used++;
+        if (op === 'consolidation') {
+          user.monthly_consolidation_jobs_used = passesUsed + 1;
+          user.consolidation_last_pass_at = new Date().toISOString();
         }
+      });
+      if (rejection) {
+        res.status(402).json(rejection);
+        return false;
       }
-
-      await saveBillingDb(db);
     } catch (e) {
       // Never block a request due to a billing tracking failure — fail open.
       console.error('[billing] usage tracking failed (non-fatal):', e?.message || String(e));

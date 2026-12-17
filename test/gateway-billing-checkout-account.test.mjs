@@ -157,7 +157,7 @@ test('ordinary checkout binds the purchase to the account displayed by the billi
     const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking', '--disable-sync',
       '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=127.0.0.1'] });
     try {
-      const context = await browser.newContext({ serviceWorkers: 'block' });
+      const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'America/Los_Angeles' });
       await context.route('**/*', route => [base, uiBase].includes(new URL(route.request().url()).origin)
         ? route.continue() : route.abort());
       // Follow the ordinary callback through the browser context's cookie jar. Only Google's
@@ -209,12 +209,65 @@ test('ordinary checkout binds the purchase to the account displayed by the billi
       // An older subscriber can still manage billing while a fresh sign-in is needed for a new purchase.
       await context.clearCookies();
       const paidSummary = { ...await summary(secondGoogle, { ...headers(secondGoogle), cookie: '' }),
-        tier: 'plus', has_active_subscription: true };
+        tier: 'plus', billing_tier: 'plus', has_active_subscription: true, scheduled_end_at: '2026-12-28T00:01:00Z',
+        renewal_unverified: false, period_end: '2026-12-28T00:01:00Z' };
       await context.route('**/billing/summary', route => route.fulfill({ json: paidSummary }));
       await page.goto(hubUrl.href + '&open=billing');
       await page.locator('#btn-billing-manage:visible').waitFor();
       assert.ok(await page.locator('#billing-switch-google').isVisible());
       assert.equal(await page.locator('#billing-plan-grid .billing-plan-upgrade-btn:visible').count(), 0);
+      assert.equal(await page.locator('#billing-renewal').textContent(), 'Canceled. Plus ends December 28, 2026.');
+      assert.ok(await page.locator('#billing-grant-admin').isHidden());
+      assert.ok(await page.locator('#billing-internal-access').isHidden());
+
+      // Manual refresh must reconcile Stripe, including if the original cancellation or reversal was missed.
+      let fresh = { ...paidSummary, renewal_unverified: true };
+      await context.route('**/billing/summary?refresh=1', route => route.fulfill({ json: fresh }));
+      const refresh = () => page.locator('#btn-billing-refresh').click();
+      await refresh();
+      await page.locator('#billing-renewal').filter({ hasText: 'Billing status unconfirmed' }).waitFor();
+      fresh = { ...paidSummary, scheduled_end_at: null, tier: 'pro', internal_pro: true, can_manage_internal_pro: true };
+      await refresh();
+      await page.locator('#billing-internal-access:visible').waitFor();
+      assert.equal(await page.locator('#billing-tier').textContent(), 'Plus');
+      assert.equal(await page.locator('#billing-renewal').textContent(), 'Renews December 28, 2026.');
+
+      const target = 'google:9000';
+      const actions = [];
+      await context.route('**/admin/billing/internal-pro', route => {
+        const body = route.request().postDataJSON();
+        actions.push(body);
+        return route.fulfill({ json: { user_id: body.user_id, internal_pro: body.action === 'grant' } });
+      });
+      await page.locator('#billing-grant-target').fill('work@example.test');
+      await page.getByRole('button', { name: 'Grant Pro', exact: true }).click();
+      await page.locator('#billing-grant-msg').filter({ hasText: 'Enter the Google user ID' }).waitFor();
+      assert.deepEqual(actions, []);
+      await page.locator('#billing-grant-target').fill(target);
+      for (const action of ['grant', 'revoke']) {
+        let confirmation;
+        page.once('dialog', async dialog => {
+          confirmation = dialog.message();
+          await dialog.accept();
+        });
+        await page.getByRole('button', { name: action === 'grant' ? 'Grant Pro' : 'Revoke Pro', exact: true }).click();
+        await page.locator('#billing-grant-msg').filter({ hasText: action === 'grant' ? 'granted to' : 'revoked for' }).waitFor();
+        assert.ok(confirmation.includes(target));
+        assert.deepEqual(actions.at(-1), { action, user_id: target });
+      }
+      fresh = { ...paidSummary, tier: 'pro', billing_tier: 'free', has_active_subscription: false,
+        scheduled_end_at: null, internal_pro: true, can_manage_internal_pro: false };
+      await refresh();
+      await page.locator('#billing-tier').filter({ hasText: 'Free' }).waitFor();
+      assert.equal(await page.locator('#billing-renewal').textContent(), '');
+      assert.ok(await page.locator('#billing-internal-access').isVisible());
+      assert.ok(await page.locator('#billing-grant-admin').isHidden());
+      assert.ok(await page.locator('#btn-billing-manage').isHidden());
+      assert.equal(await page.locator('#billing-plan-grid .billing-plan-upgrade-btn:visible').count(), 0);
+      fresh = paidSummary;
+      await refresh();
+      await page.locator('#btn-billing-manage:visible').waitFor();
+      await context.unroute('**/billing/summary?refresh=1');
       await context.route('**/billing/portal', route => route.fulfill({ json: { url: '/manage-fixture' } }));
       const manage = page.waitForRequest(req => req.url() === base + '/api/v1/billing/portal');
       await page.locator('#btn-billing-manage').click();
