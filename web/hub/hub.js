@@ -54,6 +54,20 @@
   const pageLoadHadInviteQuery = Boolean(params.get('invite'));
   let token = hashParams.get('token') || params.get('token') || localStorage.getItem('hub_token');
   const freshLoginFromOAuth = Boolean(hashParams.get('token') || params.get('token'));
+  const billingReturnKey = 'hub_checkout_recipient';
+  const billingSignInKey = 'hub_reopen_billing';
+  let returnedCheckout = null;
+  let reopenBillingAfterSignIn = false;
+  try {
+    if (params.get('open') === 'billing') {
+      if (params.get('checkout') === 'success') {
+        returnedCheckout = JSON.parse(sessionStorage.getItem(billingReturnKey));
+      }
+      sessionStorage.removeItem(billingReturnKey);
+    }
+    reopenBillingAfterSignIn = freshLoginFromOAuth && sessionStorage.getItem(billingSignInKey) === '1';
+    sessionStorage.removeItem(billingSignInKey);
+  } catch (_) { /* The billing summary also works without tab storage. */ }
   if (token) {
     localStorage.setItem('hub_token', token);
     if (hashParams.has('token')) {
@@ -1882,7 +1896,7 @@
   // because a direct window.location.href navigation has no retry mechanism.
   // We fire a cheap /api/v1/auth/providers fetch first; once it returns the Lambda is
   // guaranteed warm, and the OAuth redirect hits a hot instance.
-  async function oauthNavigate(provider, btn) {
+  async function oauthNavigate(provider, btn, url = loginUrl(provider)) {
     const original = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Connecting…';
@@ -1897,7 +1911,7 @@
       // Fetch failed — navigate anyway; the Lambda may still be starting up and the
       // OAuth handler itself has the full 26 s budget once TCP is established.
     }
-    window.location.href = loginUrl(provider);
+    window.location.href = url;
     // Navigation is underway; restore button state in case the browser returns here.
     setTimeout(() => { btn.disabled = false; btn.textContent = original; }, 5000);
   }
@@ -2043,20 +2057,14 @@
       if (settingsPayload) void scheduleMaybeShowOnboardingWizard(settingsPayload);
     })();
     initProviders();
-    if (params.get('open') === 'billing') {
-      const checkoutSuccess = params.get('checkout') === 'success';
+    if (params.get('open') === 'billing' || reopenBillingAfterSignIn) {
       // Clean up params before opening so back-button doesn't re-trigger.
       const u = new URL(location.href);
       u.searchParams.delete('open');
       u.searchParams.delete('checkout');
       history.replaceState({}, '', u.toString());
       // Small delay so the main Hub has rendered before the modal opens.
-      setTimeout(() => {
-        openSettingsBillingTab();
-        if (checkoutSuccess && typeof showToast === 'function') {
-          showToast('Subscription activated — welcome to your new plan!');
-        }
-      }, 400);
+      setTimeout(openSettingsBillingTab, 400);
     }
     if (params.get('github_connected') === '1') {
       sessionStorage.setItem('knowtation_github_connect_pending', String(Date.now()));
@@ -6903,26 +6911,43 @@
     });
   }
 
+  function displayedBillingAccount() {
+    const id = el('billing-account-id')?.textContent;
+    if (!id || !el('billing-account') || el('billing-account').hidden) {
+      throw new Error('Refresh Billing to confirm your Hub account.');
+    }
+    const savedToken = localStorage.getItem('hub_token');
+    if (savedToken !== token && peekAccessClaims(savedToken)?.sub !== id) {
+      throw new Error('The Hub account changed in another tab. Reload this page to view Billing.');
+    }
+    return id;
+  }
+
   /**
    * Redirect to Stripe Checkout for the given price_id (or tier shorthand).
    * @param {{ price_id?: string, tier?: string }} opts
    */
   async function redirectToCheckout(opts) {
-    const accountId = el('billing-account-id')?.textContent;
-    if (!accountId || !el('billing-account') || el('billing-account').hidden) {
-      throw new Error('Refresh Billing to confirm your Hub account before checkout.');
-    }
+    const accountId = displayedBillingAccount();
+    const label = el('billing-account-label')?.textContent;
+    if (!label) throw new Error('Sign in to confirm the account receiving your purchase.');
     const resp = await api('/api/v1/billing/checkout', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...opts,
         expected_account_id: accountId,
+        ...(accountId.startsWith('google:') ? { expected_account_email: label } : {}),
         success_url: window.location.origin + window.location.pathname + '?open=billing&checkout=success',
         cancel_url: window.location.origin + window.location.pathname + '?open=billing',
       }),
     });
     if (resp && resp.url) {
+      if (displayedBillingAccount() !== accountId) throw new Error('The Hub account changed before checkout.');
+      try {
+        sessionStorage.setItem(billingReturnKey, JSON.stringify({ accountId, tier: opts.tier }));
+      } catch (_) { /* A return without tab storage shows the plan from the billing summary. */ }
       window.location.href = resp.url;
     }
   }
@@ -6931,10 +6956,12 @@
    * Redirect to Stripe Customer Portal.
    */
   async function redirectToPortal() {
+    const accountId = displayedBillingAccount();
     const resp = await api('/api/v1/billing/portal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        expected_account_id: accountId,
         return_url: window.location.origin + window.location.pathname + '?open=billing',
       }),
     });
@@ -6944,10 +6971,13 @@
         'Billing portal did not return a URL. In Stripe Dashboard → Settings → Customer portal, activate the portal and save.',
       );
     }
+    if (displayedBillingAccount() !== accountId) throw new Error('The Hub account changed before opening billing management.');
     window.location.assign(url);
   }
 
+  let billingSummaryRequest = 0;
   async function loadBillingPanel() {
+    const request = ++billingSummaryRequest;
     const msg = el('billing-panel-msg');
     const tierEl = el('billing-tier');
     const searchesUsedEl = el('billing-searches-used');
@@ -6972,11 +7002,22 @@
 
     const accountRow = el('billing-account');
     const accountId = el('billing-account-id');
-    function showBillingAccount(id) {
-      if (!accountRow || !accountId) return false;
+    const label = el('billing-account-label');
+    const caption = el('billing-account-caption');
+    const switchGoogle = el('billing-switch-google');
+    function showBillingAccount(id, email) {
+      if (!accountRow || !accountId || !label || !caption || !switchGoogle) {
+        if (accountRow) accountRow.hidden = true;
+        return false;
+      }
+      const isGoogle = id?.startsWith('google:');
       accountId.textContent = id || '';
-      accountRow.hidden = !accountId.textContent;
-      return !accountRow.hidden;
+      label.textContent = isGoogle ? email || '' : id || '';
+      caption.textContent = isGoogle && !email ? 'Sign in with Google to confirm which account will receive purchases' : 'Purchases apply to';
+      switchGoogle.hidden = !isGoogle;
+      switchGoogle.textContent = email ? 'Switch Google account' : 'Sign in with Google';
+      accountRow.hidden = !id;
+      return Boolean(id && label.textContent);
     }
     showBillingAccount('');
 
@@ -7017,11 +7058,12 @@
     }
 
     try {
-      const d = await api('/api/v1/billing/summary');
+      const d = await api('/api/v1/billing/summary', { credentials: 'include' });
+      if (request !== billingSummaryRequest) return;
       if (!d?.tier) throw new Error('Hub could not confirm your billing plan.');
       const tier = String(d.tier);
 
-      const accountVisible = showBillingAccount(d.account_id);
+      const accountVisible = showBillingAccount(d.account_id, d.account_email);
       const checkoutReady = Boolean(d.stripe_configured && accountVisible);
 
       // Plan badge
@@ -7122,10 +7164,23 @@
       }
 
       if (msg) {
-        msg.textContent = d.stripe_configured && !checkoutReady ? 'Checkout is unavailable until Hub confirms your account.' : '';
+        msg.textContent = d.stripe_configured && !checkoutReady && accountRow?.hidden !== false
+          ? 'Checkout is unavailable until Hub confirms your account.' : '';
+        if (returnedCheckout?.accountId && d.account_id) {
+          if (returnedCheckout.accountId !== d.account_id) {
+            msg.textContent = 'Checkout was started with a different Hub account. Open Billing in that account to see its plan.';
+          } else if (returnedCheckout.tier) {
+            if (hasSub && (tier === returnedCheckout.tier || (tier === 'starter' && returnedCheckout.tier === 'plus'))) {
+              msg.textContent = 'Your current plan is ' + (TIER_LABELS[tier] || tier) + '.';
+            } else {
+              msg.textContent = 'Hub has not confirmed that plan yet. If you completed payment, refresh Billing before starting another purchase.';
+            }
+          }
+        }
         msg.className = 'settings-intro small muted';
       }
     } catch (e) {
+      if (request !== billingSummaryRequest) return;
       setDash();
       const m = e && e.message ? String(e.message) : String(e);
       if (msg) {
@@ -7138,6 +7193,12 @@
     }
     if (refreshBtn) setButtonBusy(refreshBtn, false);
   }
+
+  const billingSwitchGoogle = el('billing-switch-google');
+  billingSwitchGoogle?.addEventListener('click', () => {
+    try { sessionStorage.setItem(billingSignInKey, '1'); } catch (_) {}
+    void oauthNavigate('google', billingSwitchGoogle, apiBase + '/api/v1/auth/login?provider=google');
+  });
 
   const btnBillingRefresh = el('btn-billing-refresh');
   if (btnBillingRefresh) {
