@@ -44,14 +44,14 @@ async function fixture(t) {
   };
   const retrieve = t.mock.method(stripe.subscriptions, 'retrieve', async () => sub);
   const read = async () => (await loadBillingDb()).users[owner];
-  async function deliver(type, object, id) {
+  async function deliver(type, object, id, expectedStatus = 200) {
     const payload = JSON.stringify({ id, type, data: { object } });
     const req = { headers: { 'stripe-signature': stripe.webhooks.generateTestHeaderString({ payload, secret }) },
       body: Buffer.from(payload) };
     const res = { status(code) { this.code = code; return this; }, json(body) { return body; } };
     const result = await stripeWebhookHandler(req, res);
-    assert.equal(res.code ?? 200, 200);
-    assert.equal(result.received, true);
+    assert.equal(res.code ?? 200, expectedStatus);
+    if (expectedStatus === 200) assert.equal(result.received, true);
     return result;
   }
   return { sub, retrieve, read, deliver };
@@ -212,4 +212,38 @@ test('a subscription change or conflicting owner during a Stripe read discards t
   const current = (await loadBillingDb()).users[owner];
   assert.equal(current.stripe_subscription_id, 'sub_replacement');
   assert.equal(current.monthly_used_cents, 123);
+});
+
+test('a subscription checkout grants access only to the consistent Hub owner and price', async t => {
+  const { sub, deliver } = await fixture(t);
+  const buyer = 'google:second-fixture';
+  const session = {
+    id: 'cs_owner', mode: 'subscription', subscription: 'sub_new', customer: 'cus_new',
+    metadata: { user_id: buyer }, client_reference_id: buyer,
+    customer_details: { email: 'billing-contact@example.test' },
+  };
+  const event = 'checkout.session.completed';
+  Object.assign(sub, { id: session.subscription, customer: session.customer, metadata: { user_id: buyer } });
+  Object.assign(sub.items.data[0], { current_period_start: november, current_period_end: december });
+  const before = (await loadBillingDb()).users;
+  for (const field of ['client_reference_id', 'customer']) {
+    await deliver(event, { ...session, [field]: 'other' }, 'evt_mismatch', 500);
+  }
+  sub.metadata.user_id = owner;
+  await deliver(event, session, 'evt_mismatch', 500);
+  sub.metadata.user_id = buyer;
+  sub.customer = customer;
+  await deliver(event, { ...session, customer }, 'evt_mismatch', 500);
+  sub.customer = session.customer;
+  assert.deepEqual((await loadBillingDb()).users, before);
+  assert.equal((await loadBillingDb()).processed_events.includes('evt_mismatch'), false);
+
+  sub.items.data[0].price.id = 'price_other_project';
+  await deliver(event, session, 'evt_other_project');
+  assert.deepEqual((await loadBillingDb()).users, before);
+  sub.items.data[0].price.id = 'price_plus_fixture';
+  await deliver(event, session, 'evt_mismatch');
+  assert.equal((await loadBillingDb()).users[buyer].tier, 'plus');
+  assert.deepEqual((await loadBillingDb()).users[owner], before[owner]);
+  assert.equal((await deliver(event, session, 'evt_mismatch')).duplicate, true);
 });

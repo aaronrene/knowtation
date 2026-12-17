@@ -68,6 +68,9 @@ function clearEndedSubscription(db, customerId, subscriptionId) {
   const user = db.users[uid];
   // An older subscription can end after checkout has already bound its replacement.
   if (!uid || user?.stripe_subscription_id !== subscriptionId) return;
+  if (sharedBinding(db.users, uid, customerId, subscriptionId)) {
+    throw new Error('Canceled subscription ownership needs reconciliation');
+  }
   user.tier = 'beta';
   user.stripe_subscription_id = null;
   user.monthly_included_cents = 0;
@@ -80,24 +83,40 @@ function clearEndedSubscription(db, customerId, subscriptionId) {
 function buildSubscriptionMutator(sub, explicitUserId) {
   const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
   const priceId = stripeId(sub.items?.data?.[0]?.price);
-  const tier = tierFromEnvPriceId(priceId) || 'plus';
-  const included = MONTHLY_INCLUDED_CENTS_BY_TIER[tier] ?? MONTHLY_INCLUDED_CENTS_BY_TIER.plus;
+  const tier = tierFromEnvPriceId(priceId);
 
   return (db) => {
-    if (['canceled', 'unpaid', 'incomplete_expired'].includes(sub.status)) {
+    if (!customerId || !sub.id) return;
+    const uid = explicitUserId || findUserIdByCustomerId(db, customerId);
+    if (!uid) return;
+    const u = db.users[uid] || defaultUserRecord(uid);
+    const bound = u.stripe_subscription_id === sub.id && u.stripe_customer_id === customerId;
+    const ended = ['canceled', 'unpaid', 'incomplete_expired'].includes(sub.status);
+    // The Stripe account also serves other products. Only a known price can
+    // establish a Hub subscription. An old bound subscription can still end.
+    if (!tier && !bound) return;
+    if (sharedBinding(db.users, uid, customerId, sub.id) ||
+        (sub.metadata?.user_id && sub.metadata.user_id !== uid)) {
+      throw new Error('Stripe subscription ownership needs reconciliation');
+    }
+    if (ended) {
       clearEndedSubscription(db, customerId, sub.id);
       return;
     }
-    let uid = explicitUserId || findUserIdByCustomerId(db, customerId);
-    if (!uid) return;
-    const u = db.users[uid] || defaultUserRecord(uid);
-    if (!explicitUserId && u.stripe_subscription_id && u.stripe_subscription_id !== sub.id) return;
+    if (!tier) throw new Error('Bound subscription price needs reconciliation');
+    if (u.stripe_subscription_id && u.stripe_subscription_id !== sub.id) {
+      if (!explicitUserId) return;
+      throw new Error('Another subscription is already bound to this account');
+    }
+    if (u.stripe_customer_id && u.stripe_customer_id !== customerId) {
+      throw new Error('Stripe customer does not match the stored billing account');
+    }
     db.users[uid] = u;
     u.stripe_customer_id = customerId;
     u.stripe_subscription_id = sub.id;
     if (sub.status === 'active' || sub.status === 'trialing') {
       u.tier = tier;
-      u.monthly_included_cents = included;
+      u.monthly_included_cents = MONTHLY_INCLUDED_CENTS_BY_TIER[tier];
       applySubscriptionPeriod(u, subscriptionPeriod(sub));
     }
   };
@@ -114,6 +133,12 @@ async function prepareCheckoutMutator(stripe, session) {
     const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
     if (!subId) return null;
     const sub = await stripe.subscriptions.retrieve(subId, { expand: ['items.data.price'] });
+    if (tierFromEnvPriceId(stripeId(sub.items?.data?.[0]?.price)) &&
+        ((session.client_reference_id && (uidMeta || sub.metadata?.user_id) &&
+          session.client_reference_id !== (uidMeta || sub.metadata.user_id)) ||
+         (session.customer && stripeId(session.customer) !== stripeId(sub.customer)))) {
+      throw new Error('Stripe Checkout details disagree with the subscription');
+    }
     return buildSubscriptionMutator(sub, uidMeta);
   }
 
@@ -193,10 +218,16 @@ async function prepareInvoicePaidMutator(stripe, invoice, snapshot) {
   const customerId = stripeId(invoice.customer);
   const uid = findUserIdByCustomerId(snapshot, customerId);
   if (!subscriptionId || !uid || snapshot.users[uid].stripe_subscription_id !== subscriptionId) return null;
+  if (sharedBinding(snapshot.users, uid, customerId, subscriptionId)) {
+    throw new Error('Invoice ownership needs reconciliation');
+  }
   const period = await readBoundPeriod(stripe, uid, customerId, subscriptionId);
   if (!period) return null;
   return (db) => {
     const user = db.users[uid];
+    if (sharedBinding(db.users, uid, customerId, subscriptionId)) {
+      throw new Error('Invoice ownership needs reconciliation');
+    }
     if (user?.stripe_customer_id === customerId && user.stripe_subscription_id === subscriptionId) {
       applySubscriptionPeriod(user, period);
     }
@@ -210,6 +241,9 @@ async function readBoundPeriod(stripe, userId, customer, subscription) {
     throw new Error('Stripe subscription does not match this billing account');
   }
   if (sub.status !== 'active' && sub.status !== 'trialing') return null;
+  if (!tierFromEnvPriceId(stripeId(sub.items?.data?.[0]?.price))) {
+    throw new Error('Bound subscription price needs reconciliation');
+  }
   return subscriptionPeriod(sub);
 }
 
@@ -270,10 +304,10 @@ export async function refreshPaidPeriodIfNeeded(userId, users) {
 /**
  * Create a Stripe Checkout Session for a subscription or one-time pack purchase.
  *
- * @param {{ priceId: string, userId: string, successUrl: string, cancelUrl: string, mode: 'subscription'|'payment', customerEmail?: string|null }} opts
+ * @param {{ priceId: string, userId: string, successUrl: string, cancelUrl: string, mode: 'subscription'|'payment', customerEmail?: string|null, accountEmail?: string|null }} opts
  * @returns {Promise<{ url: string }>}
  */
-export async function createCheckoutSession({ priceId, userId, successUrl, cancelUrl, mode, customerEmail }) {
+export async function createCheckoutSession({ priceId, userId, successUrl, cancelUrl, mode, customerEmail, accountEmail }) {
   const stripe = await getStripe();
   if (!stripe) throw Object.assign(new Error('Stripe is not configured (STRIPE_SECRET_KEY missing)'), { code: 'NOT_CONFIGURED' });
 
@@ -289,15 +323,15 @@ export async function createCheckoutSession({ priceId, userId, successUrl, cance
     success_url: successUrl,
     cancel_url: cancelUrl,
     client_reference_id: userId,
-    custom_text: { submit: { message: 'This purchase applies to Knowtation account ' + userId + '.' } },
+    custom_text: { submit: { message: 'This purchase applies to Knowtation account ' + (accountEmail || userId) + '.' } },
     // Include price_id so the webhook handler can resolve tokens without a line-item expand.
     metadata: { user_id: userId, price_id: priceId },
   };
 
   if (customer) {
     sessionParams.customer = customer;
-  } else if (customerEmail) {
-    sessionParams.customer_email = customerEmail;
+  } else if (customerEmail || accountEmail) {
+    sessionParams.customer_email = customerEmail || accountEmail;
   }
 
   if (mode === 'subscription') {

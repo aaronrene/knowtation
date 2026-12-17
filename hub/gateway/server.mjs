@@ -12,6 +12,15 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import { startGoogleLogin, acceptGoogleLogin } from './google-login-state.mjs';
+import {
+  GOOGLE_BILLING_COOKIE,
+  GOOGLE_BILLING_COOKIE_PATH,
+  GOOGLE_BILLING_TTL_SECONDS,
+  verifiedGoogleProfileEmail,
+  issueGoogleBillingRecipient,
+  readGoogleBillingRecipient,
+} from './google-billing-recipient.mjs';
 import jwt from 'jsonwebtoken';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
@@ -98,6 +107,7 @@ import {
   createEstablishRefreshHandler,
   createLogoutHandler,
   refreshCookieOptions,
+  clearCookieOptions,
 } from '../auth-session.mjs';
 import {
   createGatewayRefreshStore,
@@ -258,7 +268,12 @@ if (!offlineLockedActive && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_C
         callbackURL: `${BASE_URL}/auth/callback/google`,
       },
       (_accessToken, _refreshToken, profile, done) => {
-        return done(null, { provider: 'google', id: profile.id, displayName: profile.displayName ?? '' });
+        return done(null, {
+          provider: 'google',
+          id: profile.id,
+          displayName: profile.displayName ?? '',
+          billingEmail: verifiedGoogleProfileEmail(profile),
+        });
       }
     )
   );
@@ -453,6 +468,20 @@ function refreshCookiePolicy() {
     sameSite: crossOrigin ? 'none' : 'lax',
     maxAgeMs: 90 * 24 * 60 * 60 * 1000,
   });
+}
+
+function billingCookiePolicy() {
+  return { ...refreshCookiePolicy(), path: GOOGLE_BILLING_COOKIE_PATH, maxAge: GOOGLE_BILLING_TTL_SECONDS * 1000 };
+}
+
+function clearBillingCookie(res) {
+  res.clearCookie(GOOGLE_BILLING_COOKIE, clearCookieOptions(billingCookiePolicy()));
+}
+
+function billingEmailFor(req, uid) {
+  if (!uid.startsWith('google:') || getBearerPayload(req)?.type !== 'session') return null;
+  const cookie = req.cookies?.[GOOGLE_BILLING_COOKIE];
+  return readGoogleBillingRecipient(cookie, uid, SESSION_SECRET, SESSION_SECRET_PREVIOUS);
 }
 
 /**
@@ -657,6 +686,10 @@ app.post(
 );
 app.post(
   '/api/v1/auth/logout',
+  (_req, res, next) => {
+    clearBillingCookie(res);
+    next();
+  },
   createLogoutHandler({ store: refreshStore, cookieOptions: refreshCookiePolicy })
 );
 // On a persistent gateway (local/Docker/VPS) opportunistically prune dead refresh records at
@@ -698,8 +731,12 @@ app.get('/auth/login', gatewayOauthBlocked, (req, res, next) => {
     state = invite || undefined;
   }
   if (provider === 'google' && process.env.GOOGLE_CLIENT_ID) {
-    const options = { scope: ['profile'], state };
-    if (!state) options.prompt = 'select_account';
+    const ordinaryHub = !state || !/^(mcp|native|scooling):/.test(state);
+    const options = {
+      scope: ordinaryHub ? ['profile', 'email'] : ['profile'],
+      state: startGoogleLogin(res, state, SESSION_SECRET, BASE_URL.startsWith('https://')),
+    };
+    if (ordinaryHub) options.prompt = 'select_account';
     return passport.authenticate('google', options)(req, res, next);
   }
   if (provider === 'github' && process.env.GITHUB_CLIENT_ID) {
@@ -708,9 +745,9 @@ app.get('/auth/login', gatewayOauthBlocked, (req, res, next) => {
   return res.status(400).json({ error: `Unknown or disabled provider: ${provider}`, code: 'BAD_REQUEST' });
 });
 
-function postLoginRedirect(token, req) {
+function postLoginRedirect(token, continuation) {
   if (!token) return HUB_UI_ORIGIN + '/hub/?auth_error=1';
-  const state = typeof req.query.state === 'string' ? req.query.state.trim() : '';
+  const state = typeof continuation === 'string' ? continuation.trim() : '';
   // H-5: Scooling hosted sign-in — return JWT to allowlisted Scooling /auth/callback via fragment.
   if (state.startsWith('scooling:')) {
     const callbackUrl = state.slice('scooling:'.length);
@@ -747,9 +784,18 @@ function postLoginRedirect(token, req) {
 app.get(
   '/auth/callback/google',
   gatewayOauthBlocked,
+  (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    const continuation = acceptGoogleLogin(req, res, SESSION_SECRET, SESSION_SECRET_PREVIOUS, BASE_URL.startsWith('https://'));
+    if (continuation === null) {
+      return res.status(400).type('text').send('This sign-in could not be confirmed. Return to Knowtation and sign in again.');
+    }
+    res.locals.googleLoginContinuation = continuation;
+    return next();
+  },
   passport.authenticate('google', { session: false }),
   async (req, res) => {
-    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const state = res.locals.googleLoginContinuation;
     if (state.startsWith('mcp:') && app._mcpOAuthProvider) {
       const sub = userId(req.user);
       if (!sub) return res.status(401).json({ error: 'auth_failed' });
@@ -762,8 +808,13 @@ app.get(
       return app._nativeOAuthProvider.completeNativeAuthorization(state.slice(7), sub, res);
     }
     const token = issueToken(req.user);
+    if (!/^(mcp|native|scooling):/.test(state)) {
+      const recipient = issueGoogleBillingRecipient(userId(req.user), req.user.billingEmail, SESSION_SECRET);
+      if (recipient) res.cookie(GOOGLE_BILLING_COOKIE, recipient, billingCookiePolicy());
+      else clearBillingCookie(res);
+    }
     await issueRefreshCookieSafe(res, req, userId(req.user));
-    res.redirect(postLoginRedirect(token, req));
+    res.redirect(postLoginRedirect(token, state));
   }
 );
 app.get(
@@ -785,7 +836,7 @@ app.get(
     }
     const token = issueToken(req.user);
     await issueRefreshCookieSafe(res, req, userId(req.user));
-    res.redirect(postLoginRedirect(token, req));
+    res.redirect(postLoginRedirect(token, state));
   }
 );
 
@@ -2218,7 +2269,10 @@ const metadataBulkHandlers = createMetadataBulkHandlers({
   getHostedAccessContext,
 });
 
-app.get('/api/v1/billing/summary', (req, res) => handleBillingSummary(req, res, getUserId));
+app.get('/api/v1/billing/summary', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return handleBillingSummary(req, res, getUserId, billingEmailFor);
+});
 
 /**
  * POST /api/v1/admin/billing/repair
@@ -2344,10 +2398,20 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
   if (!uid) return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  if (body.expected_account_id !== undefined && body.expected_account_id !== uid) {
+  const googleAccount = uid.startsWith('google:');
+  const accountEmail = billingEmailFor(req, uid);
+  const accountChanged = (googleAccount || body.expected_account_id !== undefined) && body.expected_account_id !== uid;
+  const emailChanged = accountEmail && body.expected_account_email !== accountEmail;
+  if (accountChanged || emailChanged) {
     return res.status(409).json({
       code: 'BILLING_ACCOUNT_CHANGED',
-      error: 'Your signed-in Hub account changed. Refresh Billing before starting checkout.',
+      error: 'Refresh Billing to confirm which account will receive this purchase.',
+    });
+  }
+  if (googleAccount && !accountEmail) {
+    return res.status(409).json({
+      code: 'BILLING_GOOGLE_REAUTH_REQUIRED',
+      error: 'Sign in with Google again to confirm which account will receive this purchase.',
     });
   }
   let priceId = typeof body.price_id === 'string' ? body.price_id.trim() : null;
@@ -2404,6 +2468,7 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
     const { url } = await createCheckoutSession({
       priceId,
       userId: uid,
+      accountEmail,
       successUrl,
       cancelUrl,
       mode,
@@ -2424,6 +2489,12 @@ app.post('/api/v1/billing/portal', async (req, res) => {
   if (!uid) return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (body.expected_account_id !== undefined && body.expected_account_id !== uid) {
+    return res.status(409).json({
+      code: 'BILLING_ACCOUNT_CHANGED',
+      error: 'Refresh Billing to confirm which account you want to manage.',
+    });
+  }
   const rawReturnUrl = typeof body.return_url === 'string' ? body.return_url.trim() : '';
   const fallbackBase = HUB_UI_ORIGIN || BASE_URL;
   const returnUrl = rawReturnUrl || `${fallbackBase}/hub/#settings`;

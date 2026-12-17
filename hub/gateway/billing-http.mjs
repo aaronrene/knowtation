@@ -25,7 +25,7 @@ function effectiveMonthlyIncludedCents(u) {
   return Math.max(0, Math.floor(Number(u.monthly_included_cents) || 0));
 }
 
-export async function handleBillingSummary(req, res, getUserId) {
+export async function handleBillingSummary(req, res, getUserId, getBillingEmail) {
   const uid = getUserId(req);
   if (!uid) return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
 
@@ -62,6 +62,7 @@ export async function handleBillingSummary(req, res, getUserId) {
 
   return res.json({
     account_id: uid,
+    account_email: getBillingEmail?.(req, uid) ?? null,
     tier,
     period_start: u.period_start,
     period_end: u.period_end,
