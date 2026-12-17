@@ -1,0 +1,22 @@
+Explore: 4 notes matched Connections 3
+Chrome 159.0.8154.59 scenario walkthrough
+Native Tab, arrows, Space, collapsed Moth filter + Enter, both descriptions and line styles passed
+Pointer, stable camera/count/open note, All connections and drag passed
+Explicit Open Beacon passed
+
+Explore: 4 notes matched Connections 3
+Chrome 159.0.8154.59 scenario Enter
+Held and released [["keydown","Enter",false,"line",true],["keydown","Enter",true,"button",true],["keydown","Enter",true,"button",true],["keydown","Enter",true,"button",true],["keyup","Enter",false,"button",true]] reader closed, note GETs 0
+Fresh press Enter reader open: beacon.md [["GET","/api/v1/notes/beacon.md"]]
+
+Explore: 4 notes matched Connections 3
+Chrome 159.0.8154.59 scenario Space
+Held and released [["keydown","Space",false,"line",true],["keydown","Space",true,"button",true],["keydown","Space",true,"button",true],["keydown","Space",true,"button",true],["keyup","Space",false,"button",true]] reader closed, note GETs 0
+Fresh press Space reader open: beacon.md [["GET","/api/v1/notes/beacon.md"]]
+
+Explore: 4 notes matched Connections 3
+Chrome 159.0.8154.59 scenario drag
+Drag {"trailingSegmentClick":false,"trace":[["pointerdown","line",true,0],["pointerup","div",true,0],["click","div",true,1],["click","line",false,0]],"before":["540.7148512985373","397.6146301451942","473.1764337599694","331.5686608812307"],"after":["515.2245585163141","406.38675247246806","483.4680644553903","320.4752054302745"]}
+Drag and immediate click preserved All connections; later click-only selected Beacon–Chart and showed two rows.
+Drag {"trailingSegmentClick":true,"trace":[["pointerdown","line",true,0],["pointerup","div",true,0],["click","line",false,1],["click","div",true,1],["click","line",false,0]],"before":["515.2245585163141","406.38675247246806","483.4680644553903","320.4752054302745"],"after":["486.9226869153098","404.61811256194926","497.1188821570643","310.31073365367627"]}
+Drag and immediate click preserved All connections; later click-only selected Beacon–Chart and showed two rows.
