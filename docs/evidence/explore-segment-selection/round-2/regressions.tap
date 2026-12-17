@@ -1,0 +1,504 @@
+TAP version 13
+# Subtest: note map unit
+    # Subtest: sizes quiet notes below notes the vault relies on
+    ok 1 - sizes quiet notes below notes the vault relies on
+      ---
+      duration_ms: 0.422125
+      type: 'test'
+      ...
+    # Subtest: names both notes when no path connects them and keeps the second note selected
+    ok 2 - names both notes when no path connects them and keeps the second note selected
+      ---
+      duration_ms: 11.930958
+      type: 'test'
+      ...
+    # Subtest: says what kind of connection a line is
+    ok 3 - says what kind of connection a line is
+      ---
+      duration_ms: 0.249375
+      type: 'test'
+      ...
+    # Subtest: keeps line styles distinct without relying on color
+    ok 4 - keeps line styles distinct without relying on color
+      ---
+      duration_ms: 0.070625
+      type: 'test'
+      ...
+    # Subtest: keeps History off Persona and Roads off Place, and lifts the softer line colors
+    ok 5 - keeps History off Persona and Roads off Place, and lifts the softer line colors
+      ---
+      duration_ms: 0.491625
+      type: 'test'
+      ...
+    # Subtest: moves keyboard selection around the drawn notes
+    ok 6 - moves keyboard selection around the drawn notes
+      ---
+      duration_ms: 0.066542
+      type: 'test'
+      ...
+    # Subtest: zooms around the pointer and refuses to zoom without limit
+    ok 7 - zooms around the pointer and refuses to zoom without limit
+      ---
+      duration_ms: 0.20325
+      type: 'test'
+      ...
+    # Subtest: spreads many notes into one field and keeps linked notes nearer
+    ok 8 - spreads many notes into one field and keeps linked notes nearer
+      ---
+      duration_ms: 8.206625
+      type: 'test'
+      ...
+    # Subtest: limits a neighborhood to the requested hop and drops a second vault
+    ok 9 - limits a neighborhood to the requested hop and drops a second vault
+      ---
+      duration_ms: 0.596083
+      type: 'test'
+      ...
+    # Subtest: sizes circles from distinct notes that point here
+    ok 10 - sizes circles from distinct notes that point here
+      ---
+      duration_ms: 0.501708
+      type: 'test'
+      ...
+    # Subtest: names saved, unresolved, domain, tag, file, and memory marks
+    ok 11 - names saved, unresolved, domain, tag, file, and memory marks
+      ---
+      duration_ms: 3.21125
+      type: 'test'
+      ...
+    # Subtest: spaces missing links, keeps a short name, and draws a line to each one
+    ok 12 - spaces missing links, keeps a short name, and draws a line to each one
+      ---
+      duration_ms: 9.825292
+      type: 'test'
+      ...
+    # Subtest: fits a tall neighborhood in one square frame and names the saved circle
+    ok 13 - fits a tall neighborhood in one square frame and names the saved circle
+      ---
+      duration_ms: 0.234334
+      type: 'test'
+      ...
+    # Subtest: caps tags, intersects a place with a line, and names a known passage
+    ok 14 - caps tags, intersects a place with a line, and names a known passage
+      ---
+      duration_ms: 0.862667
+      type: 'test'
+      ...
+    # Subtest: names both saved ends of a line away from the focus, and an isolated note
+    ok 15 - names both saved ends of a line away from the focus, and an isolated note
+      ---
+      duration_ms: 0.174375
+      type: 'test'
+      ...
+    # Subtest: puts Connections immediately after the matched count in signed-in Explore
+    ok 16 - puts Connections immediately after the matched count in signed-in Explore
+      ---
+      duration_ms: 69.168292
+      type: 'test'
+      ...
+    # Subtest: filters only the signed-in Explore reading list by either saved endpoint
+    ok 17 - filters only the signed-in Explore reading list by either saved endpoint
+      ---
+      duration_ms: 8.104541
+      type: 'test'
+      ...
+    # Subtest: selects drawn Explore segments by pointer and keyboard to reveal matching Connections rows
+    ok 18 - selects drawn Explore segments by pointer and keyboard to reveal matching Connections rows
+      ---
+      duration_ms: 22.021042
+      type: 'test'
+      ...
+    # Subtest: groups opposite-direction pairs, skips non-saved or self loops, and escapes adversarial titles
+    ok 19 - groups opposite-direction pairs, skips non-saved or self loops, and escapes adversarial titles
+      ---
+      duration_ms: 7.503458
+      type: 'test'
+      ...
+    # Subtest: walks one causal or follows step and expands that circle once
+    ok 20 - walks one causal or follows step and expands that circle once
+      ---
+      duration_ms: 28.561667
+      type: 'test'
+      ...
+    # Subtest: keeps propose apart from selection and matches Mermaid to the ordered rows
+    ok 21 - keeps propose apart from selection and matches Mermaid to the ordered rows
+      ---
+      duration_ms: 1.793541
+      type: 'test'
+      ...
+    # Subtest: omits a hidden saved target, refuses an ambiguous path, and will not expand a filtered-out note
+    ok 22 - omits a hidden saved target, refuses an ambiguous path, and will not expand a filtered-out note
+      ---
+      duration_ms: 1.522875
+      type: 'test'
+      ...
+    # Subtest: drops the draft once the same name is saved in another folder
+    ok 23 - drops the draft once the same name is saved in another folder
+      ---
+      duration_ms: 4.593583
+      type: 'test'
+      ...
+    # Subtest: creates a missing note once and leaves an existing file untouched
+    ok 24 - creates a missing note once and leaves an existing file untouched
+      ---
+      duration_ms: 2.496167
+      type: 'test'
+      ...
+    1..24
+ok 1 - note map unit
+  ---
+  duration_ms: 183.841375
+  type: 'suite'
+  ...
+# Subtest: note map integration
+    # Subtest: loads a path between two vault notes and names them when they are not linked
+    ok 1 - loads a path between two vault notes and names them when they are not linked
+      ---
+      duration_ms: 18.437584
+      type: 'test'
+      ...
+    # Subtest: builds the picture from the vault graph and the existing queries
+    ok 2 - builds the picture from the vault graph and the existing queries
+      ---
+      duration_ms: 12.675583
+      type: 'test'
+      ...
+    # Subtest: draws a project, a folder, and a causal thread without the rest of the vault
+    ok 3 - draws a project, a folder, and a causal thread without the rest of the vault
+      ---
+      duration_ms: 34.947709
+      type: 'test'
+      ...
+    # Subtest: reads one vault through the map loader the Hub route uses
+    ok 4 - reads one vault through the map loader the Hub route uses
+      ---
+      duration_ms: 28.875917
+      type: 'test'
+      ...
+    # Subtest: reads a temporary vault through the authenticated map route
+    ok 5 - reads a temporary vault through the authenticated map route
+      ---
+      duration_ms: 460.141542
+      type: 'test'
+      ...
+    # Subtest: walks the open note to a new picture and expands one filtered branch
+    ok 6 - walks the open note to a new picture and expands one filtered branch
+      ---
+      duration_ms: 246.378
+      type: 'test'
+      ...
+    # Subtest: submits a missing-note proposal, rejects a second create, and exports the filtered picture
+    ok 7 - submits a missing-note proposal, rejects a second create, and exports the filtered picture
+      ---
+      duration_ms: 347.258167
+      type: 'test'
+      ...
+    1..7
+ok 2 - note map integration
+  ---
+  duration_ms: 1149.484708
+  type: 'suite'
+  ...
+# Subtest: note map end to end
+    # Subtest: puts the writing beside the picture and keeps the second note when it changes
+    ok 1 - puts the writing beside the picture and keeps the second note when it changes
+      ---
+      duration_ms: 1.84775
+      type: 'test'
+      ...
+    # Subtest: paints the same sentences as the lines, with the line style in the legend
+    ok 2 - paints the same sentences as the lines, with the line style in the legend
+      ---
+      duration_ms: 3.465625
+      type: 'test'
+      ...
+    # Subtest: ships the current Explore projection and uses its saved-note colors and labels in both samples
+    ok 3 - ships the current Explore projection and uses its saved-note colors and labels in both samples
+      ---
+      duration_ms: 77.382459
+      type: 'test'
+      ...
+    # Subtest: pins the homepage samples and opens a signed-in note from the circle, the sentence, and Enter
+    ok 4 - pins the homepage samples and opens a signed-in note from the circle, the sentence, and Enter
+      ---
+      duration_ms: 92.081583
+      type: 'test'
+      ...
+    # Subtest: uses the keyboard and the pointer to walk both chains, then expands one circle
+    ok 5 - uses the keyboard and the pointer to walk both chains, then expands one circle
+      ---
+      duration_ms: 32.982791
+      type: 'test'
+      ...
+    # Subtest: cancels then submits Propose a note and parses Mermaid from the same screen
+    ok 6 - cancels then submits Propose a note and parses Mermaid from the same screen
+      ---
+      duration_ms: 7.7135
+      type: 'test'
+      ...
+    1..6
+ok 3 - note map end to end
+  ---
+  duration_ms: 215.645709
+  type: 'suite'
+  ...
+# Subtest: note map stress
+    # Subtest: names every note on a long path and keeps the destination
+    ok 1 - names every note on a long path and keeps the destination
+      ---
+      duration_ms: 0.700708
+      type: 'test'
+      ...
+    # Subtest: does not draw past the graph truncation
+    ok 2 - does not draw past the graph truncation
+      ---
+      duration_ms: 217.28575
+      type: 'test'
+      ...
+    # Subtest: caps a shared tag, keeps one file square, and drops a stale picture
+    ok 3 - caps a shared tag, keeps one file square, and drops a stale picture
+      ---
+      duration_ms: 0.857958
+      type: 'test'
+      ...
+    # Subtest: expands a busy note twice and takes one step around a follows cycle
+    ok 4 - expands a busy note twice and takes one step around a follows cycle
+      ---
+      duration_ms: 134.693084
+      type: 'test'
+      ...
+    # Subtest: double-submits one draft intent and exports a dense neighborhood once per relation
+    ok 5 - double-submits one draft intent and exports a dense neighborhood once per relation
+      ---
+      duration_ms: 329.778708
+      type: 'test'
+      ...
+    1..5
+ok 4 - note map stress
+  ---
+  duration_ms: 683.544625
+  type: 'suite'
+  ...
+# Subtest: note map data integrity
+    # Subtest: repeats an unlinked path after the graph order changes
+    ok 1 - repeats an unlinked path after the graph order changes
+      ---
+      duration_ms: 0.178166
+      type: 'test'
+      ...
+    # Subtest: keeps the list, the filters, the path, and the impact distances on the same edges
+    ok 2 - keeps the list, the filters, the path, and the impact distances on the same edges
+      ---
+      duration_ms: 8.991833
+      type: 'test'
+      ...
+    # Subtest: reports links added, links removed, and notes renamed for two snapshots of one vault
+    ok 3 - reports links added, links removed, and notes renamed for two snapshots of one vault
+      ---
+      duration_ms: 0.394917
+      type: 'test'
+      ...
+    # Subtest: keeps saved-note positions when the graph order and the overlays change
+    ok 4 - keeps saved-note positions when the graph order and the overlays change
+      ---
+      duration_ms: 2.5095
+      type: 'test'
+      ...
+    # Subtest: repeats an expansion without changing the chain or the note bytes
+    ok 5 - repeats an expansion without changing the chain or the note bytes
+      ---
+      duration_ms: 4.732667
+      type: 'test'
+      ...
+    # Subtest: creates the missing note only after approve and keeps exports byte-identical
+    ok 6 - creates the missing note only after approve and keeps exports byte-identical
+      ---
+      duration_ms: 245.613792
+      type: 'test'
+      ...
+    1..6
+ok 5 - note map data integrity
+  ---
+  duration_ms: 262.581708
+  type: 'suite'
+  ...
+# Subtest: note map performance
+    # Subtest: finds that two notes are unlinked without walking the vault slowly
+    ok 1 - finds that two notes are unlinked without walking the vault slowly
+      ---
+      duration_ms: 0.357833
+      type: 'test'
+      ...
+    # Subtest: shapes a truncated vault neighborhood quickly
+    ok 2 - shapes a truncated vault neighborhood quickly
+      ---
+      duration_ms: 12.279417
+      type: 'test'
+      ...
+    # Subtest: lays out an explore field of many notes quickly
+    ok 3 - lays out an explore field of many notes quickly
+      ---
+      duration_ms: 5.183917
+      type: 'test'
+      ...
+    # Subtest: recolors, pans, and hovers without searching
+    ok 4 - recolors, pans, and hovers without searching
+      ---
+      duration_ms: 1.913
+      type: 'test'
+      ...
+    # Subtest: draws the entrance once and does not keep laying out after it settles
+    ok 5 - draws the entrance once and does not keep laying out after it settles
+      ---
+      duration_ms: 1.446875
+      type: 'test'
+      ...
+    # Subtest: expands the incident neighbors of one note and opens one reader step
+    ok 6 - expands the incident neighbors of one note and opens one reader step
+      ---
+      duration_ms: 2.882958
+      type: 'test'
+      ...
+    # Subtest: exports Mermaid from displayed rows without retrieval and opens a draft without writes
+    ok 7 - exports Mermaid from displayed rows without retrieval and opens a draft without writes
+      ---
+      duration_ms: 5.457209
+      type: 'test'
+      ...
+    1..7
+ok 6 - note map performance
+  ---
+  duration_ms: 29.692375
+  type: 'suite'
+  ...
+# Subtest: note map security
+    # Subtest: does not keep an unsafe second note or render its title as markup
+    ok 1 - does not keep an unsafe second note or render its title as markup
+      ---
+      duration_ms: 3.426625
+      type: 'test'
+      ...
+    # Subtest: refuses a second vault, a client vault path, and path escape
+    ok 2 - refuses a second vault, a client vault path, and path escape
+      ---
+      duration_ms: 14.884
+      type: 'test'
+      ...
+    # Subtest: does not walk or expand a hidden, stale, or non-note target
+    ok 3 - does not walk or expand a hidden, stale, or non-note target
+      ---
+      duration_ms: 3.148416
+      type: 'test'
+      ...
+    # Subtest: refuses unsafe propose targets and keeps adversarial labels inert in Mermaid
+    ok 4 - refuses unsafe propose targets and keeps adversarial labels inert in Mermaid
+      ---
+      duration_ms: 332.803416
+      type: 'test'
+      ...
+    1..4
+ok 7 - note map security
+  ---
+  duration_ms: 354.4125
+  type: 'suite'
+  ...
+# Subtest: pdf text unit
+    # Subtest: splits a smashed extract into paragraphs and leaves a short note alone
+    ok 1 - splits a smashed extract into paragraphs and leaves a short note alone
+      ---
+      duration_ms: 0.619458
+      type: 'test'
+      ...
+    1..1
+ok 8 - pdf text unit
+  ---
+  duration_ms: 0.989792
+  type: 'suite'
+  ...
+# Subtest: pdf text integration
+    # Subtest: is what the importer stores and what the preview calls
+    ok 1 - is what the importer stores and what the preview calls
+      ---
+      duration_ms: 4.623333
+      type: 'test'
+      ...
+    1..1
+ok 9 - pdf text integration
+  ---
+  duration_ms: 4.701958
+  type: 'suite'
+  ...
+# Subtest: pdf text end to end
+    # Subtest: keeps the open button at the top of the writing and opens a circle from the pointer
+    ok 1 - keeps the open button at the top of the writing and opens a circle from the pointer
+      ---
+      duration_ms: 92.807792
+      type: 'test'
+      ...
+    1..1
+ok 10 - pdf text end to end
+  ---
+  duration_ms: 92.944792
+  type: 'suite'
+  ...
+# Subtest: pdf text stress
+    # Subtest: reflows a long extract without growing without bound
+    ok 1 - reflows a long extract without growing without bound
+      ---
+      duration_ms: 1.322583
+      type: 'test'
+      ...
+    1..1
+ok 11 - pdf text stress
+  ---
+  duration_ms: 1.385375
+  type: 'suite'
+  ...
+# Subtest: pdf text data integrity
+    # Subtest: repeats the same paragraphs for the same extract
+    ok 1 - repeats the same paragraphs for the same extract
+      ---
+      duration_ms: 0.151667
+      type: 'test'
+      ...
+    1..1
+ok 12 - pdf text data integrity
+  ---
+  duration_ms: 0.217833
+  type: 'suite'
+  ...
+# Subtest: pdf text performance
+    # Subtest: reflows a large extract quickly
+    ok 1 - reflows a large extract quickly
+      ---
+      duration_ms: 19.845
+      type: 'test'
+      ...
+    1..1
+ok 13 - pdf text performance
+  ---
+  duration_ms: 19.899
+  type: 'suite'
+  ...
+# Subtest: pdf text security
+    # Subtest: does not turn note text into HTML
+    ok 1 - does not turn note text into HTML
+      ---
+      duration_ms: 1.593416
+      type: 'test'
+      ...
+    1..1
+ok 14 - pdf text security
+  ---
+  duration_ms: 1.630709
+  type: 'suite'
+  ...
+1..14
+# tests 66
+# suites 14
+# pass 66
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2990.874042

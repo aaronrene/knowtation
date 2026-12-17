@@ -772,6 +772,287 @@ describe('note map unit', () => {
     ]);
   });
 
+  it('filters only the signed-in Explore reading list by either saved endpoint', async () => {
+    const { parseHTML } = await import('linkedom');
+    const picture = shapeVaultPicture({
+      vaultId: 'alpha', mode: 'explore', focus: 'quiet.md',
+      graph: {
+        nodes: ['beacon', 'chart', 'draft', 'index', 'quiet'].map((name) => ({
+          path: name + '.md', title: name, vaultId: 'alpha',
+        })),
+        edges: [
+          { from: 'beacon.md', to: 'chart.md', type: 'wikilink' },
+          { from: 'beacon.md', to: 'chart.md', type: 'markdown' },
+          { from: 'draft.md', to: 'beacon.md', type: 'follows' },
+          { from: 'index.md', to: 'beacon.md', type: 'summarizes' },
+          { from: 'draft.md', to: 'chart.md', type: 'markdown' },
+        ],
+      },
+    });
+    assert.doesNotMatch(noteMapHtml(picture), /data-connection-note/);
+    assert.doesNotMatch(noteMapHtml({ ...picture, mode: 'neighborhood' }, { openNotes: true }), /data-connection-note/);
+    const { document, window } = parseHTML('<main></main>');
+    const root = document.querySelector('main');
+    const opened = [];
+    renderNoteMap(root, picture, {
+      onOpen: (path) => opened.push(path),
+      onChange: () => assert.fail('Choosing a list scope requested a new picture'),
+    });
+    const select = root.querySelector('[data-connection-note]');
+    const fold = select.closest('details');
+    const visible = () => [...fold.querySelectorAll('li:not([hidden])')];
+    const choose = (key) => {
+      fold.querySelector(`option[value="${key}"]`).selected = true;
+      select.dispatchEvent(new window.Event('change'));
+    };
+    assert.equal(select.options[0].textContent, 'All connections');
+    const all = visible();
+    assert.equal(all.length, 5);
+    const stage = root.querySelector('.note-map-stage');
+    const before = stage.innerHTML;
+    choose('beacon.md');
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for beacon 4');
+    assert.deepEqual(visible(), all.filter((row) => row.dataset.from === 'beacon.md' || row.dataset.to === 'beacon.md'));
+    assert.deepEqual(visible().map((row) => row.dataset.type).sort(), ['follows', 'markdown', 'summarizes', 'wikilink']);
+    choose('quiet.md');
+    assert.deepEqual(visible(), []);
+    assert.equal(fold.querySelector('p:not([hidden])').textContent, 'No visible connections for quiet.');
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for quiet 0');
+    choose('');
+    assert.deepEqual(visible(), all);
+    assert.equal(fold.querySelector('summary').textContent, 'Connections 5');
+    assert.equal(root.querySelector('.note-map-matched').textContent, '5 notes matched');
+    assert.equal(root.querySelector('.note-map-stage'), stage);
+    assert.equal(stage.innerHTML, before);
+    assert.deepEqual(opened, []);
+    choose('beacon.md');
+    fold.querySelector('li:not([hidden]) [data-open-path="chart.md"]').dispatchEvent(domEvent(window, 'keydown', { key: 'Enter' }));
+    assert.deepEqual(opened, ['chart.md']);
+  });
+
+  it('selects drawn Explore segments by pointer and keyboard to reveal matching Connections rows', async () => {
+    const { parseHTML } = await import('linkedom');
+    const picture = shapeVaultPicture({
+      vaultId: 'alpha',
+      mode: 'explore',
+      focus: 'moth.md',
+      graph: {
+        nodes: ['Beacon', 'Chart', 'Moth', 'Lamp'].map((title) => ({
+          path: `${title.toLowerCase()}.md`, title, vaultId: 'alpha',
+        })),
+        edges: [
+          { from: 'beacon.md', to: 'chart.md', type: 'markdown' },
+          { from: 'beacon.md', to: 'chart.md', type: 'wikilink' },
+          { from: 'moth.md', to: 'lamp.md', type: 'wikilink' },
+        ],
+      },
+    });
+    assert.doesNotMatch(noteMapHtml(picture), /note-map-segment/);
+    assert.doesNotMatch(noteMapHtml({ ...picture, mode: 'neighborhood' }, { openNotes: true }), /note-map-segment/);
+
+    const { document, window } = parseHTML('<main></main>');
+    const root = document.querySelector('main');
+    const opened = [];
+    const focused = [];
+    renderNoteMap(root, picture, {
+      onOpen: (path) => opened.push(path),
+      onChange: () => assert.fail('Selecting a segment requested a new picture'),
+      reducedMotion: true,
+    });
+    const trackFocus = (el) => {
+      if (!el || el._trackedFocus) return;
+      el._trackedFocus = true;
+      const orig = el.focus?.bind(el);
+      el.focus = () => { focused.push(el); orig?.(); };
+    };
+    root.querySelectorAll('button, .note-map-segment').forEach(trackFocus);
+
+    const svg = root.querySelector('.note-map-stage svg');
+    assert.equal(svg.getAttribute('role'), 'group');
+    const segments = [...root.querySelectorAll('.note-map-segment')];
+    assert.equal(segments.length, 2);
+    assert.deepEqual(segments.map((s) => s.getAttribute('tabindex')), ['0', '-1']);
+    const bcSeg = segments.find((s) => s.dataset.from === 'beacon.md' || s.dataset.to === 'beacon.md');
+    const mlSeg = segments.find((s) => s.dataset.from === 'moth.md' || s.dataset.to === 'moth.md');
+    assert.equal(bcSeg.getAttribute('role'), 'button');
+    assert.equal(bcSeg.getAttribute('aria-label'), 'Beacon–Chart, 2 relationships');
+    assert.equal(mlSeg.getAttribute('aria-label'), 'Moth–Lamp, 1 relationship');
+
+    const cameraChildren = [...root.querySelector('.note-map-camera').children];
+    const lastLineIdx = cameraChildren.map((el, i) => (el.classList.contains('note-map-line') ? i : -1)).filter((i) => i >= 0).pop();
+    const firstSegIdx = cameraChildren.findIndex((el) => el.classList.contains('note-map-segment'));
+    const firstNodeIdx = cameraChildren.findIndex((el) => el.classList.contains('note-map-node'));
+    assert.ok(lastLineIdx < firstSegIdx && firstSegIdx < firstNodeIdx, 'segments sit above drawn lines and below nodes');
+
+    const fold = root.querySelector('[data-connection-note]').closest('details');
+    const select = root.querySelector('[data-connection-note]');
+    const visible = () => [...fold.querySelectorAll('li:not([hidden])')];
+    const hotTypes = () => [...root.querySelectorAll('.note-map-line.is-hot')].map((l) => `${l.dataset.from}->${l.dataset.to}:${l.dataset.type}`);
+    const dimTypes = () => [...root.querySelectorAll('.note-map-line.is-dim')].map((l) => `${l.dataset.from}->${l.dataset.to}:${l.dataset.type}`);
+    const coords = () => segments.map((s) => [s.getAttribute('x1'), s.getAttribute('y1'), s.getAttribute('x2'), s.getAttribute('y2')]);
+    const initialCoords = coords();
+    const selectedNodeBefore = root.querySelector('.note-map-node.is-selected')?.dataset.key;
+
+    // Keyboard roving tabindex on segments does not move node selection.
+    bcSeg.dispatchEvent(domEvent(window, 'keydown', { key: 'ArrowRight' }));
+    assert.equal(bcSeg.getAttribute('tabindex'), '-1');
+    assert.equal(mlSeg.getAttribute('tabindex'), '0');
+    assert.equal(focused.at(-1), mlSeg);
+    assert.equal(root.querySelector('.note-map-node.is-selected')?.dataset.key, selectedNodeBefore);
+    mlSeg.dispatchEvent(domEvent(window, 'keydown', { key: 'ArrowLeft' }));
+    assert.equal(bcSeg.getAttribute('tabindex'), '0');
+    assert.equal(mlSeg.getAttribute('tabindex'), '-1');
+
+    // Pointer click on Beacon-Chart reveals both sentences and focuses first Open button.
+    const ptr = (type, x, y) => domEvent(window, type, { clientX: x, clientY: y, button: 0, pointerId: 7 });
+    bcSeg.dispatchEvent(ptr('pointerdown', 100, 100));
+    bcSeg.dispatchEvent(ptr('pointerup', 101, 100));
+    assert.equal(fold.hasAttribute('open'), true);
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for Beacon–Chart 2');
+    assert.equal(select.querySelector('option:checked').textContent, 'Beacon–Chart');
+    assert.ok(select.querySelector('option[value=""]'), 'All connections remains available');
+    assert.ok(select.querySelector('option[value="moth.md"]'), 'existing note choices remain available');
+    assert.equal(visible().length, 2);
+    assert.deepEqual(
+      visible().map((li) => li.querySelector('span').textContent),
+      [
+        'Beacon links to Chart with a markdown link.',
+        'Beacon links to Chart with a wiki link.',
+      ],
+    );
+    const firstRow = visible()[0];
+    const secondRow = visible()[1];
+    const firstOpen = firstRow.querySelector('[data-open-path]');
+    assert.equal(focused.at(-1), firstOpen);
+    for (const row of visible()) {
+      const span = row.querySelector('span');
+      for (const btn of row.querySelectorAll('[data-open-path]')) {
+        assert.equal(btn.getAttribute('aria-describedby'), span.id);
+      }
+    }
+    assert.deepEqual(hotTypes(), [`${firstRow.dataset.from}->${firstRow.dataset.to}:${firstRow.dataset.type}`]);
+    assert.ok(dimTypes().includes('moth.md->lamp.md:wikilink'));
+    assert.deepEqual(coords(), initialCoords);
+    assert.equal(root.querySelector('.note-map-matched').textContent, '4 notes matched');
+    assert.deepEqual(opened, []);
+
+    // Moving focus to the second row switches the highlighted line and keeps Moth-Lamp dim.
+    secondRow.querySelector('[data-open-path]').dispatchEvent(domEvent(window, 'focusin'));
+    assert.deepEqual(hotTypes(), [`${secondRow.dataset.from}->${secondRow.dataset.to}:${secondRow.dataset.type}`]);
+    assert.ok(dimTypes().includes('moth.md->lamp.md:wikilink'));
+
+    // Space activates Moth-Lamp and reveals only its wiki sentence.
+    mlSeg.dispatchEvent(domEvent(window, 'keydown', { key: ' ' }));
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for Moth–Lamp 1');
+    assert.deepEqual(
+      visible().map((li) => li.querySelector('span').textContent),
+      ['Moth links to Lamp with a wiki link.'],
+    );
+    assert.deepEqual(opened, []);
+
+    // Collapsed and filtered to Moth -> Enter on Beacon-Chart opens fold and reveals both rows.
+    select.querySelector('option[value="moth.md"]').selected = true;
+    select.dispatchEvent(new window.Event('change'));
+    assert.equal(select.querySelector('option[data-connection-pair]'), null);
+    fold.open = false;
+    fold.removeAttribute('open');
+    bcSeg.dispatchEvent(domEvent(window, 'keydown', { key: 'Enter', repeat: false }));
+    assert.equal(fold.open, true);
+    assert.equal(fold.hasAttribute('open'), true);
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for Beacon–Chart 2');
+    assert.equal(visible().length, 2);
+
+    // BV1: repeated keydown while holding Enter on the newly focused Open button does not open it.
+    const focusedOpen = visible()[0].querySelector('[data-open-path="beacon.md"]');
+    const repeatEnter = domEvent(window, 'keydown', { key: 'Enter', repeat: true, cancelable: true });
+    focusedOpen.dispatchEvent(repeatEnter);
+    assert.equal(repeatEnter.defaultPrevented, true);
+    assert.deepEqual(opened, []);
+    const repeatSeg = domEvent(window, 'keydown', { key: 'Enter', repeat: true, cancelable: true });
+    mlSeg.dispatchEvent(repeatSeg);
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for Beacon–Chart 2');
+
+    // Restoring All connections clears the pair option and shows all three rows.
+    select.querySelector('option[value=""]').selected = true;
+    select.dispatchEvent(new window.Event('change'));
+    assert.equal(select.querySelector('option[data-connection-pair]'), null);
+    assert.equal(fold.querySelector('summary').textContent, 'Connections 3');
+    assert.equal(visible().length, 3);
+
+    // Dragging starting on a segment turns the map and suppresses its immediate trailing click.
+    mlSeg.dispatchEvent(ptr('pointerdown', 200, 200));
+    root.querySelector('.note-map-stage').dispatchEvent(ptr('pointermove', 260, 210));
+    root.querySelector('.note-map-stage').dispatchEvent(ptr('pointerup', 260, 210));
+    assert.notDeepEqual(coords(), initialCoords);
+    assert.equal(fold.querySelector('summary').textContent, 'Connections 3');
+    assert.deepEqual(opened, []);
+    mlSeg.dispatchEvent(domEvent(window, 'click'));
+    assert.equal(fold.querySelector('summary').textContent, 'Connections 3');
+
+    // BV2: a later standalone click without pointerdown (after drag finishes) still activates a segment.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bcSeg.dispatchEvent(domEvent(window, 'click'));
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for Beacon–Chart 2');
+
+    // Also when a drag finishes with no trailing click at all, a later standalone click still works.
+    select.querySelector('option[value=""]').selected = true;
+    select.dispatchEvent(new window.Event('change'));
+    mlSeg.dispatchEvent(ptr('pointerdown', 200, 200));
+    root.querySelector('.note-map-stage').dispatchEvent(ptr('pointermove', 240, 200));
+    root.querySelector('.note-map-stage').dispatchEvent(ptr('pointerup', 240, 200));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bcSeg.dispatchEvent(domEvent(window, 'click'));
+    assert.equal(fold.querySelector('summary').textContent, 'Connections for Beacon–Chart 2');
+
+    // Fresh explicit Enter after release still opens the selected note.
+    visible()[0].querySelector('[data-open-path="beacon.md"]').dispatchEvent(domEvent(window, 'keydown', { key: 'Enter', repeat: false }));
+    assert.deepEqual(opened, ['beacon.md']);
+  });
+
+  it('groups opposite-direction pairs, skips non-saved or self loops, and escapes adversarial titles', async () => {
+    const { parseHTML } = await import('linkedom');
+    const model = {
+      mode: 'explore',
+      focus: 'a.md',
+      nodes: [
+        { key: 'a.md', path: 'a.md', kind: 'saved', name: 'A <script>', label: 'A <script>', x: 0, y: 0, z: 0, r: 10 },
+        { key: 'b.md', path: 'b.md', kind: 'saved', name: 'B "quote"', label: 'B "quote"', x: 100, y: 0, z: 0, r: 10 },
+        { key: 'c.md', path: 'c.md', kind: 'saved', name: 'C', label: 'C', x: 50, y: -50, z: 0, r: 10 },
+        { key: 'd.md', path: 'd.md', kind: 'saved', name: 'D', label: 'D', x: 50, y: 50, z: 0, r: 10 },
+        { key: 'unresolved:ghost', kind: 'unresolved', unresolved: true, label: 'ghost', x: 20, y: 20, z: 0, r: 8 },
+      ],
+      edges: [
+        { from: 'a.md', to: 'b.md', type: 'wikilink', sentence: 'A links to B.', x1: 0, y1: 0, x2: 100, y2: 0 },
+        { from: 'b.md', to: 'a.md', type: 'markdown', sentence: 'B links to A.', x1: 100, y1: 0, x2: 0, y2: 0 },
+        { from: 'c.md', to: 'd.md', type: 'wikilink', sentence: 'C crosses D.', x1: 50, y1: -50, x2: 50, y2: 50 },
+        { from: 'a.md', to: 'a.md', type: 'wikilink', sentence: 'Self loop.', x1: 0, y1: 0, x2: 0, y2: 0 },
+        { from: 'a.md', to: 'unresolved:ghost', type: 'wikilink', sentence: 'Missing.', x1: 0, y1: 0, x2: 20, y2: 20 },
+      ],
+      list: [],
+      legend: [],
+      matched: '4 notes matched',
+    };
+    const html = noteMapHtml(model, { openNotes: true });
+    assert.doesNotMatch(html, /<script>/i);
+    const { document, window } = parseHTML('<main></main>');
+    const root = document.querySelector('main');
+    renderNoteMap(root, model, { onOpen: () => {}, reducedMotion: true });
+    const segments = [...root.querySelectorAll('.note-map-segment')];
+    assert.equal(segments.length, 2, 'only A-B (grouped across directions) and C-D (separate crossing pair)');
+    assert.equal(segments[0].getAttribute('aria-label'), 'A <script>–B "quote", 2 relationships');
+    assert.equal(segments[1].getAttribute('aria-label'), 'C–D, 1 relationship');
+
+    segments[0].dispatchEvent(domEvent(window, 'click'));
+    const fold = root.querySelector('[data-connection-note]').closest('details');
+    const shown = [...fold.querySelectorAll('li:not([hidden])')];
+    assert.equal(shown.length, 2);
+    assert.equal(shown[0].dataset.from, 'a.md');
+    assert.equal(shown[0].dataset.to, 'b.md');
+    assert.equal(shown[1].dataset.from, 'b.md');
+    assert.equal(shown[1].dataset.to, 'a.md');
+    assert.deepEqual(shown.map((li) => li.querySelector('span').textContent), ['A links to B.', 'B links to A.']);
+  });
+
   it('walks one causal or follows step and expands that circle once', async () => {
     assert.deepEqual(expandQuerySelections('left.md'), ['left.md']);
     assert.deepEqual(expandQuerySelections(['b.md', 'a.md']), ['b.md', 'a.md']);

@@ -3782,6 +3782,7 @@ ul.onboarding-import-cards li {
 .note-map[data-mode="explore"] .note-map-copy { max-height: 70vh; }
 .note-map-controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; }
 .note-map-controls label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.note-map-connection-scope select,
 .note-map-controls select,
 .note-map-controls input { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0.25rem 0.4rem; }
 .note-map-hops { display: flex; gap: 0.35rem; }
@@ -3815,6 +3816,8 @@ ul.onboarding-import-cards li {
 .note-map-mermaid { flex-direction: column; align-items: stretch; }
 .note-map-mermaid-out { margin: 0; padding: 0.6rem 0.75rem; overflow: auto; max-height: 16rem; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
 .note-map-fold { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.note-map-connection-scope { display: grid; gap: 0.2rem; padding: 0 0.75rem 0.6rem; font-size: 0.85rem; }
+.note-map-connection-scope select { min-width: 0; max-width: 100%; }
 .note-map-fold summary { cursor: pointer; padding: 0.45rem 0.75rem; color: var(--text); font-weight: 600; }
 .note-map-fold-count { color: var(--muted); font-weight: 500; }
 .note-map-fold ol { max-height: 14rem; overflow: auto; margin: 0; padding: 0.15rem 0.75rem 0.6rem 1.7rem; }
@@ -3839,6 +3842,10 @@ ul.onboarding-import-cards li {
   .note-map-size-sample circle { fill: none; stroke: CanvasText; }
 }
 .note-map-line { fill: none; stroke: var(--muted); stroke-width: 1.25; }
+.note-map-segment { fill: none; stroke: transparent; stroke-width: 14; stroke-linecap: butt; cursor: pointer; pointer-events: stroke; }
+.note-map-segment:hover { stroke: var(--accent, #5eb0ff); stroke-opacity: 0.22; }
+.note-map-segment:focus,
+.note-map-segment:focus-visible { stroke: var(--accent, #5eb0ff); stroke-opacity: 0.48; outline: none; }
 .note-map-ring { fill: none; stroke: var(--border); stroke-width: 1; }
 .note-map-ring-label, .note-map-label, .note-map-meaning { fill: var(--text); font-size: 11px; font-family: system-ui, sans-serif; text-anchor: middle; }
 .note-map-label[hidden] { display: none; }

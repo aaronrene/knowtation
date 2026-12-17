@@ -245,7 +245,7 @@ export function recolorNotes(container, model, mode) {
  * Saved-note actions for each relationship row, plus a row for a note that has no line.
  * Equal titles include the relative path. A non-note endpoint is not an action.
  * @param {object} model
- * @returns {{ rows: object[], isolated: object[] }}
+ * @returns {{ rows: object[], isolated: object[], savedNotes: object[] }}
  */
 export function readingRows(model) {
   const nodes = model?.nodes || [];
@@ -288,7 +288,7 @@ export function readingRows(model) {
   const isolated = saved
     .filter((node) => !incident.has(node.key) && !incident.has(node.path))
     .map((node) => ({ path: node.path, label: labelFor(node) }));
-  return { rows, isolated };
+  return { rows, isolated, savedNotes: saved.map((node) => ({ key: node.key, label: labelFor(node) })) };
 }
 
 /** Empty Neighborhood export copy. Matches the closed reading fold. */
@@ -668,15 +668,66 @@ function viewBox(nodes) {
  * @param {string} items already escaped `<li>` markup
  * @param {string} listClass
  * @param {string} empty
+ * @param {string} [controls] markup displayed above the list
  * @returns {string}
  */
-function readingFold(title, items, listClass, empty) {
+function readingFold(title, items, listClass, empty, controls = '') {
   const count = items ? items.split('</li>').length - 1 : 0;
   const open = count > 0 && count <= 8 ? ' open' : '';
-  const body = count
-    ? `<ol class="${listClass}">${items}</ol>`
-    : `<p>${escapeHtml(empty)}</p>`;
-  return `<details class="note-map-fold"${open}><summary>${escapeHtml(title)} <span class="note-map-fold-count">${count}</span></summary>${body}</details>`;
+  const list = count ? `<ol class="${listClass}">${items}</ol>` : '';
+  const message = !count || controls ? `<p${count ? ' hidden' : ''}>${escapeHtml(empty)}</p>` : '';
+  return `<details class="note-map-fold"${open}><summary>${escapeHtml(title)}${controls ? '<span data-connection-for></span>' : ''} <span class="note-map-fold-count">${count}</span></summary>${controls}${list}${message}</details>`;
+}
+
+/**
+ * Whether two unordered endpoint pairs name the same two keys.
+ * @param {string} a1
+ * @param {string} b1
+ * @param {string} a2
+ * @param {string} b2
+ * @returns {boolean}
+ */
+function samePair(a1, b1, a2, b2) {
+  return Boolean(a1 && b1 && a2 && b2) && ((a1 === a2 && b1 === b2) || (a1 === b2 && b1 === a2));
+}
+
+/**
+ * Group drawn edges between distinct saved notes into one target per endpoint pair,
+ * regardless of direction, preserving first-seen order and each row's own facts.
+ * @param {object[]} edges
+ * @param {Array<{ key: string, label: string }>} savedNotes
+ * @returns {Array<{ key: string, from: string, to: string, label: string, count: number, x1: number, y1: number, x2: number, y2: number }>}
+ */
+function connectionSegments(edges, savedNotes) {
+  const labels = new Map((savedNotes || []).map((note) => [note.key, note.label]));
+  const groups = new Map();
+  for (const edge of edges || []) {
+    const from = String(edge?.from || '');
+    const to = String(edge?.to || '');
+    if (!from || !to || from === to) continue;
+    const fromLabel = labels.get(from);
+    const toLabel = labels.get(to);
+    if (!fromLabel || !toLabel) continue;
+    const pair = from < to ? [from, to] : [to, from];
+    const key = `pair:${JSON.stringify(pair)}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      groups.set(key, {
+        key,
+        from,
+        to,
+        label: `${fromLabel}–${toLabel}`,
+        count: 1,
+        x1: edge.x1,
+        y1: edge.y1,
+        x2: edge.x2,
+        y2: edge.y2,
+      });
+    }
+  }
+  return [...groups.values()];
 }
 
 /**
@@ -692,7 +743,8 @@ export function noteMapHtml(model, options = {}) {
   const proposeNotes = options.proposeNotes === true;
   const rows = readingRows(picture);
   const moving = picture.motion === 'recenter' && options.reducedMotion !== true;
-  const marker = `note-map-arrow-${Math.random().toString(36).slice(2, 8)}`;
+  const idSuffix = Math.random().toString(36).slice(2, 8);
+  const marker = `note-map-arrow-${idSuffix}`;
   const lines = edges.map((edge) => {
     const dash = edge.dash ? ` stroke-dasharray="${escapeHtml(edge.dash)}"` : '';
     const edgeColor = EDGE_COLORS[edge.type] || EDGE_COLORS.wikilink;
@@ -752,18 +804,19 @@ export function noteMapHtml(model, options = {}) {
       : `<line style="--edge-color:${edgeColor}" x1="0" y1="7" x2="36" y2="7"${dash}${item.arrow ? ` marker-end="url(#${marker})"` : ''}></line>`;
     return `<li class="note-map-legend-item"><svg class="note-map-legend-sample" viewBox="0 0 36 14" aria-hidden="true">${sample}</svg><span>${escapeHtml(item.label)}</span><span class="note-map-legend-sample-name">${escapeHtml(item.sample || '')}</span></li>`;
   }).join('');
-  const openButton = (action) => (
+  const openButton = (action, describedBy = '') => (
     openNotes
-      ? `<button type="button" class="btn-secondary" data-open-path="${escapeHtml(action.path)}">Open ${escapeHtml(action.label)}</button>`
+      ? `<button type="button" class="btn-secondary" data-open-path="${escapeHtml(action.path)}"${describedBy ? ` aria-describedby="${escapeHtml(describedBy)}"` : ''}>Open ${escapeHtml(action.label)}</button>`
       : ''
   );
   const connectionItems = rows.rows.length
-    ? rows.rows.map((row) => (
-      `<li${openNotes && row.open.length ? '' : ' tabindex="0"'} data-from="${escapeHtml(row.from)}" data-to="${escapeHtml(row.to)}" data-type="${escapeHtml(row.type)}"><span>${escapeHtml(row.sentence || '')}</span>${row.open.map(openButton).join('')}</li>`
-    )).join('')
+    ? rows.rows.map((row, rowIndex) => {
+      const sentenceId = `note-map-sentence-${idSuffix}-${rowIndex}`;
+      return `<li${openNotes && row.open.length ? '' : ' tabindex="0"'} data-from="${escapeHtml(row.from)}" data-to="${escapeHtml(row.to)}" data-type="${escapeHtml(row.type)}"><span id="${sentenceId}">${escapeHtml(row.sentence || '')}</span>${row.open.map((action) => openButton(action, sentenceId)).join('')}</li>`;
+    }).join('')
     : (picture.list || []).map((sentence) => `<li><span>${escapeHtml(sentence)}</span></li>`).join('');
   const isolatedActions = openNotes && rows.isolated.length
-    ? `<nav class="note-map-open" aria-label="Open a note">${rows.isolated.map(openButton).join('')}</nav>`
+    ? `<nav class="note-map-open" aria-label="Open a note">${rows.isolated.map((action) => openButton(action)).join('')}</nav>`
     : '';
   const expandedInputs = (picture.expanded || []).map((file) => (
     `<input type="hidden" data-expanded-path="${escapeHtml(file)}" value="${escapeHtml(file)}">`
@@ -795,8 +848,20 @@ export function noteMapHtml(model, options = {}) {
     ? `<section class="note-map-changes"><h3>What changed between the two snapshots</h3><ul>${picture.changes.list.map((sentence) => `<li>${escapeHtml(sentence)}</li>`).join('')}</ul></section>`
     : '';
   const orbiting = picture.mode === 'explore';
-  const connections = readingFold('Connections', connectionItems, 'note-map-list', 'No lines in this picture.');
   const connectionsFirst = orbiting && openNotes;
+  const segments = connectionsFirst ? connectionSegments(edges, rows.savedNotes) : [];
+  const segmentMarkup = segments.map((seg, idx) => {
+    const ariaLabel = `${seg.label}, ${seg.count} ${seg.count === 1 ? 'relationship' : 'relationships'}`;
+    return `<line class="note-map-segment" role="button" tabindex="${idx === 0 ? '0' : '-1'}" aria-label="${escapeHtml(ariaLabel)}" data-from="${escapeHtml(seg.from)}" data-to="${escapeHtml(seg.to)}" data-segment-label="${escapeHtml(seg.label)}" data-count="${seg.count}" x1="${seg.x1}" y1="${seg.y1}" x2="${seg.x2}" y2="${seg.y2}"></line>`;
+  }).join('');
+  const connectionScope = connectionsFirst && rows.savedNotes.length
+    ? `<label class="note-map-connection-scope">Show connections for
+        <select data-connection-note><option value="">All connections</option>${rows.savedNotes
+          .sort((a, b) => a.label.localeCompare(b.label))
+          .map((note) => `<option value="${escapeHtml(note.key)}">${escapeHtml(note.label)}</option>`).join('')}</select>
+      </label>`
+    : '';
+  const connections = readingFold('Connections', connectionItems, 'note-map-list', 'No lines in this picture.', connectionScope);
   const colorKey = orbiting
     ? `<ul class="note-map-legend" data-color-key aria-label="Circle colors">${colorKeyItems(nodes, projectColors, 'project')}</ul>`
     : '';
@@ -875,7 +940,7 @@ export function noteMapHtml(model, options = {}) {
     </section>
     </div>
     <div class="note-map-stage" tabindex="0" role="application" aria-label="Note map. ${hint}">
-      <svg viewBox="${box}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(picture.notice || 'Notes and the connections between them')}">
+      <svg viewBox="${box}" preserveAspectRatio="xMidYMid meet" role="${segments.length ? 'group' : 'img'}" aria-label="${escapeHtml(picture.notice || 'Notes and the connections between them')}">
         <defs>
           <marker id="${marker}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z"></path>
@@ -885,6 +950,7 @@ export function noteMapHtml(model, options = {}) {
           ${ground}
           ${ringMarkup}
           ${lines}
+          ${segmentMarkup}
           ${shapes}
         </g>
       </svg>
@@ -959,15 +1025,17 @@ export function renderNoteMap(container, model, handlers = {}) {
   mark();
 
   const lines = [...container.querySelectorAll('.note-map-line')];
-  function paintHover(key, row = null) {
+  function paintHover(key, row = null, segment = null) {
     const endpoints = new Set();
     const sentences = [];
-    const active = Boolean(row || key);
+    const active = Boolean(row || segment || key);
     for (const line of lines) {
       const { from, to, type, sentence } = line.dataset;
       const on = row
         ? from === row.dataset.from && to === row.dataset.to && type === row.dataset.type
-        : Boolean(key) && (from === key || to === key);
+        : segment
+          ? samePair(from, to, segment.dataset.from, segment.dataset.to)
+          : Boolean(key) && (from === key || to === key);
       line.classList.toggle('is-dim', active && !on);
       line.classList.toggle('is-hot', on);
       if (on) {
@@ -981,23 +1049,24 @@ export function renderNoteMap(container, model, handlers = {}) {
       const incident = endpoints.has(node.dataset.key);
       const dim = active && !selected && !incident;
       node.classList.toggle('is-dim', dim);
-      node.classList.toggle('is-hot', selected || Boolean(row && incident));
+      node.classList.toggle('is-hot', selected || Boolean((row || segment) && incident));
       const label = labels.get(node.dataset.key);
       if (!label) return;
       label.classList.toggle('is-dim', dim);
-      const visible = label.dataset.keep === '1' || selected || (row && incident) || node.classList.contains('is-selected');
+      const visible = label.dataset.keep === '1' || selected || ((row || segment) && incident) || node.classList.contains('is-selected');
       label.toggleAttribute('hidden', !visible);
     });
     // The row already contains the sentence. Changing the panel above it would move the pointer target.
     const hover = container.querySelector('.note-map-hover');
-    if (hover && !row) hover.textContent = sentences.slice(0, 3).join(' ');
+    if (hover && !row && !segment) hover.textContent = sentences.slice(0, 3).join(' ');
   }
 
   let hoveredRow = null;
   let focusedRow = null;
+  let focusedSegment = null;
   function restoreHighlight() {
     const row = hoveredRow || focusedRow;
-    paintHover(row ? null : pinned, row);
+    paintHover(row || focusedSegment ? null : pinned, row, row ? null : focusedSegment);
   }
   for (const row of container.querySelectorAll('.note-map-list li[data-from]')) {
     row.addEventListener('pointerenter', () => { hoveredRow = row; restoreHighlight(); });
@@ -1066,22 +1135,30 @@ export function renderNoteMap(container, model, handlers = {}) {
       cameraGroup.appendChild(item.node);
       if (label) cameraGroup.appendChild(label);
     }
+    const firstSegment = cameraGroup.querySelector('.note-map-segment');
     const firstNode = cameraGroup.querySelector('.note-map-node');
+    const lineAnchor = firstSegment || firstNode;
     const nodeFor = (id) => {
       if (!id) return null;
       const escaped = CSS.escape(id);
       return container.querySelector(`.note-map-node[data-path="${escaped}"]`)
         || container.querySelector(`.note-map-node[data-key="${escaped}"]`);
     };
-    container.querySelectorAll('.note-map-line').forEach((line) => {
+    const placeEdge = (line) => {
       const from = nodeFor(line.dataset.from);
       const to = nodeFor(line.dataset.to);
-      if (!from || !to) return;
+      if (!from || !to) return false;
       line.setAttribute('x1', from.dataset.px || from.getAttribute('cx') || '0');
       line.setAttribute('y1', from.dataset.py || from.getAttribute('cy') || '0');
       line.setAttribute('x2', to.dataset.px || to.getAttribute('cx') || '0');
       line.setAttribute('y2', to.dataset.py || to.getAttribute('cy') || '0');
-      if (firstNode) cameraGroup.insertBefore(line, firstNode);
+      return true;
+    };
+    container.querySelectorAll('.note-map-line').forEach((line) => {
+      if (placeEdge(line) && lineAnchor) cameraGroup.insertBefore(line, lineAnchor);
+    });
+    container.querySelectorAll('.note-map-segment').forEach((segment) => {
+      placeEdge(segment);
     });
   }
   let moved = false;
@@ -1117,6 +1194,7 @@ export function renderNoteMap(container, model, handlers = {}) {
       applyCamera();
       return;
     }
+    if (event.target?.closest?.('.note-map-segment')) return;
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'].includes(event.key)) return;
     event.preventDefault();
     if (event.key === 'Enter') {
@@ -1152,7 +1230,7 @@ export function renderNoteMap(container, model, handlers = {}) {
   stage.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     stopIntro();
-    const hit = event.target?.closest?.('.note-map-node, .note-map-label') || null;
+    const hit = event.target?.closest?.('.note-map-node, .note-map-label, .note-map-segment') || null;
     pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
@@ -1160,7 +1238,10 @@ export function renderNoteMap(container, model, handlers = {}) {
       originY: event.clientY,
       node: hit,
     });
-    if (pointers.size === 1) moved = false;
+    if (pointers.size === 1) {
+      moved = false;
+      clearSuppressClick();
+    }
   });
 
   function centerOn(path) {
@@ -1201,8 +1282,11 @@ export function renderNoteMap(container, model, handlers = {}) {
 
   stage.addEventListener('pointermove', (event) => {
     if (pointers.size === 0) {
-      const target = nodeFromHit(event.target?.closest?.('.note-map-node, .note-map-label'));
-      paintHover(target?.dataset.key || pinned);
+      const hit = event.target?.closest?.('.note-map-node, .note-map-label, .note-map-segment');
+      const target = nodeFromHit(hit);
+      if (target) paintHover(target.dataset.key);
+      else if (hit?.classList?.contains('note-map-segment')) paintHover(null, null, hit);
+      else restoreHighlight();
       return;
     }
     const previous = pointers.get(event.pointerId);
@@ -1250,6 +1334,19 @@ export function renderNoteMap(container, model, handlers = {}) {
   });
 
   let suppressClick = false;
+  let suppressClickTimer = 0;
+  function clearSuppressClick() {
+    if (suppressClickTimer) {
+      clearTimeout(suppressClickTimer);
+      suppressClickTimer = 0;
+    }
+    suppressClick = false;
+  }
+  function armSuppressClick() {
+    if (suppressClickTimer) clearTimeout(suppressClickTimer);
+    suppressClick = true;
+    suppressClickTimer = setTimeout(clearSuppressClick, 0);
+  }
   function nodeFromHit(hit) {
     if (!hit) return null;
     if (hit.classList?.contains('note-map-node')) return hit;
@@ -1259,13 +1356,26 @@ export function renderNoteMap(container, model, handlers = {}) {
   function endPointer(event, cancel) {
     const previous = pointers.get(event.pointerId);
     pointers.delete(event.pointerId);
-    if (pointers.size === 0) stage.classList.remove('is-panning');
-    if (cancel || !previous || moved) return;
+    const wasMoved = moved;
+    if (pointers.size === 0) {
+      stage.classList.remove('is-panning');
+      moved = false;
+    }
+    if (cancel || !previous) return;
+    if (wasMoved) {
+      if (pointers.size === 0) armSuppressClick();
+      return;
+    }
     const node = nodeFromHit(previous.node);
-    if (!node) return;
-    suppressClick = true;
-    activateNode(node);
-    setTimeout(() => { suppressClick = false; }, 0);
+    if (node) {
+      armSuppressClick();
+      activateNode(node);
+      return;
+    }
+    const segment = previous.node?.classList?.contains('note-map-segment') ? previous.node : null;
+    if (!segment) return;
+    armSuppressClick();
+    activateSegment(segment);
   }
   stage.addEventListener('pointerup', (event) => endPointer(event, false));
   stage.addEventListener('pointercancel', (event) => endPointer(event, true));
@@ -1318,7 +1428,7 @@ export function renderNoteMap(container, model, handlers = {}) {
   }
   function openFromClick(node) {
     if (suppressClick) {
-      suppressClick = false;
+      clearSuppressClick();
       return;
     }
     if (!moved) activateNode(node);
@@ -1339,6 +1449,7 @@ export function renderNoteMap(container, model, handlers = {}) {
       if (button.hasAttribute('disabled')) return;
       event.preventDefault();
       event.stopPropagation();
+      if (event.repeat) return;
       button._keyed = true;
       run();
       queueMicrotask(() => { button._keyed = false; });
@@ -1388,6 +1499,119 @@ export function renderNoteMap(container, model, handlers = {}) {
       }
       if (typeof handlers.onExportMermaid === 'function') handlers.onExportMermaid(text);
     });
+  }
+  let selectConnectionPair = null;
+  const segments = [...container.querySelectorAll('.note-map-segment')];
+  let segmentIndex = 0;
+  function markSegment(nextIndex) {
+    if (!segments.length) return;
+    segmentIndex = Math.max(0, Math.min(segments.length - 1, nextIndex));
+    segments.forEach((seg, i) => {
+      seg.setAttribute('tabindex', i === segmentIndex ? '0' : '-1');
+    });
+  }
+  function activateSegment(segment) {
+    if (!segment || typeof selectConnectionPair !== 'function') return;
+    const idx = segments.indexOf(segment);
+    if (idx >= 0) markSegment(idx);
+    selectConnectionPair(
+      segment.dataset.from || '',
+      segment.dataset.to || '',
+      segment.dataset.segmentLabel || '',
+    );
+  }
+  segments.forEach((segment, idx) => {
+    segment.addEventListener('focus', () => {
+      markSegment(idx);
+      focusedSegment = segment;
+      paintHover(null, null, segment);
+    });
+    segment.addEventListener('blur', () => {
+      if (focusedSegment === segment) focusedSegment = null;
+      restoreHighlight();
+    });
+    segment.addEventListener('keydown', (event) => {
+      if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        markSegment(nextSelectionIndex(segments.length, idx, event.key));
+        segments[segmentIndex]?.focus?.();
+        return;
+      }
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      segment._keyed = true;
+      activateSegment(segment);
+      queueMicrotask(() => { segment._keyed = false; });
+    });
+    segment.addEventListener('click', () => {
+      if (segment._keyed) return;
+      if (suppressClick) {
+        clearSuppressClick();
+        return;
+      }
+      if (!moved) activateSegment(segment);
+    });
+  });
+
+  const connectionNote = container.querySelector('[data-connection-note]');
+  if (connectionNote) {
+    const fold = connectionNote.closest('details');
+    const items = [...fold.querySelectorAll('.note-map-list li')];
+    const empty = fold.querySelector('p');
+    const allEmptyText = empty.textContent;
+    const applyConnectionScope = () => {
+      const checked = connectionNote.querySelector('option:checked')
+        || (connectionNote.selectedIndex >= 0 ? connectionNote.options[connectionNote.selectedIndex] : null);
+      const isPair = Boolean(checked?.hasAttribute('data-connection-pair'));
+      const pairA = isPair ? checked.dataset.connectionA || '' : '';
+      const pairB = isPair ? checked.dataset.connectionB || '' : '';
+      const key = isPair ? '' : connectionNote.value;
+      if (!isPair) connectionNote.querySelector('option[data-connection-pair]')?.remove();
+      const label = checked?.textContent || '';
+      let count = 0;
+      for (const item of items) {
+        item.hidden = isPair
+          ? !samePair(item.dataset.from, item.dataset.to, pairA, pairB)
+          : Boolean(key && item.dataset.from !== key && item.dataset.to !== key);
+        if (!item.hidden) count++;
+      }
+      fold.querySelector('[data-connection-for]').textContent = (isPair || key) ? ` for ${label}` : '';
+      fold.querySelector('.note-map-fold-count').textContent = String(count);
+      empty.textContent = (isPair || key) ? `No visible connections for ${label}.` : allEmptyText;
+      empty.hidden = count > 0;
+    };
+    connectionNote.addEventListener('change', applyConnectionScope);
+    selectConnectionPair = (from, to, label) => {
+      let option = connectionNote.querySelector('option[data-connection-pair]');
+      if (!option) {
+        option = container.ownerDocument.createElement('option');
+        option.setAttribute('data-connection-pair', '1');
+        connectionNote.insertBefore(option, connectionNote.options[1] || null);
+      }
+      const canonical = from < to ? [from, to] : [to, from];
+      option.value = `pair:${JSON.stringify(canonical)}`;
+      option.dataset.connectionA = from;
+      option.dataset.connectionB = to;
+      option.textContent = label;
+      option.selected = true;
+      fold.open = true;
+      fold.setAttribute('open', '');
+      applyConnectionScope();
+      const firstRow = items.find((item) => !item.hidden) || null;
+      const firstOpen = firstRow?.querySelector('[data-open-path]') || firstRow;
+      if (firstOpen) {
+        firstOpen.focus?.();
+        firstOpen.scrollIntoView?.({ block: 'nearest' });
+      }
+      if (firstRow) {
+        focusedSegment = null;
+        focusedRow = firstRow;
+        paintHover(null, firstRow);
+      }
+    };
   }
   const colorControl = container.querySelector('[data-control="color"]');
   if (colorControl) {

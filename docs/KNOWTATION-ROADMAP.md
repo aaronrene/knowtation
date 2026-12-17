@@ -7,9 +7,9 @@ This tip adds `scripts/muse-bridge-git-export.py` (SIGPIPE ignored) and wires
 `muse-bridge-deploy.sh` to it; export also excludes `.cursor/hooks.json` and
 `.cursor/hooks/**`. Encryption tip **V** untouched. KD-P1 R1 remains **FINDINGS**.
 
-**THE ONE NEXT STEP (Knowtation-owned)** · **Model: Operator**
+**Signed-in Explore** · Segment selection is **DONE** on `feat/explore-segment-selection` after round-two build verification and independent review. [Phase record](#explore-segment-selection)
 
-**NOTE-MAP-OPEN-b LANDED** 2026-12-14 — Muse `main` `sha256:c3d33abf…` → muse-mirror [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`. Evidence: [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md). Do not build more map features. KD-P1 stays parked at FINDINGS. No Knowtation-owned startable build — product order lives on Scooling (`ok -C ~/scooling next`).
+**NOTE-MAP-OPEN-b LANDED** 2026-12-14 — Muse `main` `sha256:c3d33abf…` → muse-mirror [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`. KD-P1 stays parked at FINDINGS. Cross-repo product order lives on Scooling (`ok -C ~/scooling next`). [Land evidence](./reviews/2026-12-14-note-map-open-b-land.md)
 
 ---
 
@@ -24,15 +24,44 @@ board: `~/scooling/docs/OVERSEER-HANDOVER.md` + `~/scooling/docs/ROADMAP.md`. Wh
 about **product order**, Scooling wins. When they disagree about **Knowtation's own security or
 authorization behavior**, this board wins.
 
-## Note map reading decisions · December 16, 2026
+## Note map reading decisions
 
-Signed-in Explore puts **Connections** directly below the matched-note count. In the 42-note view that prompted the change, readers previously had to pass 40 individual Open buttons to reach the only relationship sentence.
+Signed-in Explore puts **Connections** directly below the matched-note count. In the 42-note view that prompted [PR #337](https://github.com/aaronrene/knowtation/pull/337), readers previously had to pass 40 individual Open buttons to reach the only relationship sentence.
 
-| Idea | When it would earn a place |
-| --- | --- |
-| Per-note connection filter | At the next map reading session, ask a reader to find every connection touching one busy note while keeping the overview in view. If they miss connections or have to scan the whole list, try a “Connections for this note” choice. Show which note the list covers and give readers a way back to all connections. |
-| Line inspector | In that same session, point to a line and ask what it means. If the reader struggles to find the right sentence, try letting them select the line to reveal its existing sentence. Check that they can pick the right relationship when two notes have more than one. |
-| Map history | A reader can follow a link back one step today. Watch someone follow several notes and try to resume where they started. If they lose their place, try one Back action that restores the previous note and map view. The existing snapshot comparison already covers how the vault changed over time. |
+**Per-note filter · December 16 keyboard walkthrough.** The workspace vault showed 83 matched notes and zero visible relationships. In a disposable seven-note vault, pinning Beacon showed only three of its four relationships. Finding the fourth, “Index summarizes Beacon,” required reading all five sentences, including the unrelated Moth → Lamp link. This was a keyboard walkthrough in a local signed-in Hub. Reader feedback is still open.
+
+In Muse commit `2da64d80a797` on `feat/explore-note-connections`, **Show connections for** starts at **All connections**. Choosing Beacon showed both incoming relationships and both outgoing relationships, including separate Markdown and wiki links to Chart. Choosing Quiet showed zero. Restoring all five rows preserved the open Quiet note, zoomed map position, and seven-note count. The existing Open action worked from the keyboard. The full suite recorded 4,787 passes, one skip, and zero failures. See [Reading the note map](../hub/README.md#reading-the-note-map).
+
+**December 17 line-reading walkthrough · disposable fixture.** In a local signed-in Hub, Explore showed four saved notes and three connections. The labels identified Beacon and Chart at the ends of one apparently solid stroke. Both relationships occupied that same segment. I took their direction from the wording “Beacon links to Chart.” The third sentence was “Moth links to Lamp with a wiki link.”
+
+- **Pointer.** Hovering and clicking midway between Beacon and Chart left the preview empty and all three rows visible. Choosing Beacon under **Show connections for** reduced the list to two. Hovering “Beacon links to Chart with a markdown link.” showed yellow dashes. Hovering “Beacon links to Chart with a wiki link.” showed a pale solid stroke in the same place. Moth–Lamp dimmed in both cases. I had to read and hover both candidates to discover the dashed relationship underneath the solid one.
+- **Keyboard.** With the map focused, Right Arrow selected Chart and Tab left the map. Shift+Tab back from the map passed six Open buttons, including Lamp and Moth, before reaching **Show connections for**. Typing **B** selected Beacon. Tab focused **Open Beacon** in the Markdown row and showed the dashes. The next Tab reached **Open Chart** in that row and kept the dashes. One more Tab reached **Open Beacon** in the wiki row and showed the solid stroke. The sentences supplied the type and direction. The two rows had identical button names.
+
+**Recommendation.** Make the shared segment one target. Clicking it or pressing Enter on it should bring its matching Connections rows into view and focus the first row’s Open button, with the exact sentence as its accessible description. Reuse the existing row highlight. A single relationship yields one sentence, and coincident relationships yield both candidates.
+
+**Keyboard acceptance check.** From **All connections**, use only the keyboard to focus the Beacon–Chart segment and press Enter. Focus should land on the first matching Open button with its full sentence available. Tab through the two rows and verify that each sentence names Beacon as source, Chart as target, and the correct link type. The dashed and solid highlights should switch with the row, Moth–Lamp should stay dim, and both notes should stay closed throughout.
+
+**Human reader feedback** remains open. These observations come from an automated Chrome walkthrough of the disposable fixture.
+
+<a id="next-map-phase--model-auto-build-verification-passed-on-featexplore-segment-selection"></a>
+<a id="explore-segment-selection"></a>
+
+### Next map phase · Explore segment selection · Model: Auto · DONE
+
+Implement line-to-sentence navigation in signed-in Explore. Use one target per pair of saved endpoints. Group by endpoint pair in either direction, while retaining each row’s original source, target, type, sentence and order. A crossing between lines with different endpoints does not group them.
+
+- **Starting on the map.** Click the segment between the circles, or Tab from the focused map to the first segment and use Left/Right to move between segments. Keep one segment in the tab order at a time. Give it a visible focus indicator and an accessible name containing both note names and the number of relationships. Enter or Space activates it. Keep the map’s existing node navigation and drag gestures.
+- **Reading the result.** Open Connections and show the matching rows, even if the fold was closed or another note was selected. Represent the pair as the current choice in **Show connections for**, with the matching count in the heading. Keep the existing note choices and **All connections** available. Focus the first matching Open button and associate each button with its row’s sentence. Reuse the row highlight. Inspecting a segment preserves the open note, camera and matched-note count.
+- **Acceptance.** Repeat the four-note walkthrough with pointer and keyboard. Beacon–Chart must yield exactly the two quoted sentences. Moth–Lamp must yield only its wiki sentence. Also start with Connections collapsed and filtered to Moth, inspect Beacon–Chart, then restore **All connections** and verify all three rows. Check that drag still turns the map and explicit Open still opens the selected note.
+- **Observed 2026-12-17 on `feat/explore-segment-selection`:** Implemented in `web/hub/note-map.mjs`, `web/hub/hub.css`, `test/note-neighborhood.test.mjs`, and `hub/README.md`. In a disposable four-note signed-in Hub fixture (`4 notes matched`, `Connections 3`), Chrome exposed `Beacon–Chart, 2 relationships` (`tabindex="0"`) and `Moth–Lamp, 1 relationship` (`tabindex="-1"`) under `<svg role="group">`. Clicking Beacon–Chart showed `Connections for Beacon–Chart 2` with both its Markdown and wiki sentences, focused `Open Beacon` (with `aria-describedby` bound to the sentence), highlighted the dashed Markdown line (`7 4`), dimmed the wiki and Moth–Lamp lines, and kept the camera and open note unchanged. Moving focus to the wiki row switched `.is-hot` to the solid wiki line while keeping Moth–Lamp dim. Clicking Moth–Lamp showed `Connections for Moth–Lamp 1` with only its wiki sentence. Starting with Connections collapsed and filtered to Moth, `ArrowRight`/`ArrowLeft` moved roving `tabindex` without changing node selection, and `Enter` on Beacon–Chart opened the fold to both rows; restoring **All connections** restored all three rows and removed the temporary pair option. Dragging from a segment turned the orbit (`[[592,496],[531,320]]` → `[[513,518],[521,332]]`) without changing the list, and explicit **Open Beacon** fetched and opened `beacon.md`. Regression suites `test/note-neighborhood.test.mjs` and `test/pdf-text.test.mjs` passed (66/66). The initial walkthrough preceded independent build verification.
+
+- **BV round 1 (`findings`, 2026-12-17) fixed on `feat/explore-segment-selection`:** [Round-1 review](./reviews/2026-12-17-explore-segment-selection-bv-round1.md) flagged BV1 (Major: repeated `keydown` while holding Enter/Space crossed focus handoff onto the newly focused **Open** button) and BV2 (Moderate: `moved` stayed `true` after a drag until the next `pointerdown`, suppressing a later standalone `click`). Fixed in `web/hub/note-map.mjs` by ignoring `event.repeat` after `preventDefault()`/`stopPropagation()` in both `bindActivation()` and the segment `keydown` listener, and by resetting `moved = false` in `endPointer()` when `pointers.size === 0` while using a tracked `setTimeout(..., 0)` `suppressClick` window (cleared on `pointerdown` or consumed click) to drop only the drag's own trailing click. Added regressions for both in `test/note-neighborhood.test.mjs`; `test/note-neighborhood.test.mjs` and `test/pdf-text.test.mjs` pass (66/66). Round 2 verified both fixes below.
+
+- **[BV round 2 — pass](./reviews/2026-12-17-explore-segment-selection-bv-round2-pass.md), 2026-12-17.** At `205312ba2041`, holding Enter or Space kept Beacon closed through release. A fresh press opened it once. A drag preserved All connections through its trailing click, and a later click without pointerdown selected Beacon–Chart. The neighborhood and PDF suites passed 66/66.
+
+- **Independent review — pass, 2026-12-17.** The reviewer confirmed the three round-two artifact hashes and reran both suites (66/66). Overseer Kit 0.1.0 verified the ledger chain and matched pass `71748902af1ecd6d388b3a7c2973a23ce339378aababf230891282f685bafd54` to this phase and its original builder session. The pass binds round-two evidence `85c5d75fc903713fd56efe20c3c70363430b43d57578bde4046dc7ff68fa3585`. [Verdict ledger](../.overseer/honesty/VERDICT-LEDGER.jsonl)
+
+Map history remains a separate follow-up for a reader resuming after opening several notes.
 
 ## Phase Model Key
 
@@ -55,7 +84,7 @@ then **`{step}b` (Auto)** in `docs/KNOWTATION-OVERSEER-HANDOVER.md`. Every next-
 | **Product API** | `api.knowtation.store` live · MCP `https://mcp.knowtation.store/mcp` · Calendar 1D live · Hub OAuth = Google + GitHub + **Apple exchange live** |
 | **Apple / T15** | **KN-APPLE land + Operator T1 DONE** — [KN #295](https://github.com/aaronrene/knowtation/pull/295) `@c2a77b1`. |
 | **Product order (Scooling)** | Scooling PRIMARY moved **off** the Gabriel wait to row **42 SC-BRAIN-LIVE-1a** (theBRAIN auth seam). Rows 32 + 34 **LANDED** ([SC #355](https://github.com/aaronrene/scooling/pull/355) `@fc2ad70f`). Gabriel rows 30/31 held in background. RHF retail 21–27 **DONE**. |
-| **THE ONE NEXT STEP** | **Model: Operator** · NOTE-MAP-OPEN-b **LANDED** ([PR #329](https://github.com/aaronrene/knowtation/pull/329)). No Knowtation-owned startable build. See the [handover NEXT](./KNOWTATION-OVERSEER-HANDOVER.md). |
+| **Signed-in Explore** | Segment selection **DONE** on the feature branch. Human reader feedback remains open. Map history is a separate phase. [Phase record](#explore-segment-selection) |
 | **Only Knowtation-owned item** | **SEC-KN-P6-ROTATE-b R4–R5** — needs a ≥24h quiet window. This is the **same item** as Scooling ROADMAP row **38**; do not track it as two. |
 | **Queued on Gabriel** | **CODEX-HUB-FLOW-PROPOSAL** — blocked behind Scooling row 31 (MuseHub #152). Not startable. |
 | **Known footprint deviation** | Intentional `MUSE-BRIDGE-WORKFLOW.md` / `muse-bridge-deploy.sh` preserve — do not "repair" by kit re-sync |

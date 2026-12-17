@@ -1,6 +1,6 @@
 **NOTE-MAP-OPEN-b LANDED 2026-12-14** · Muse `main` `sha256:89b926bd…` · product [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840` · closeout docs [PR #330](https://github.com/aaronrene/knowtation/pull/330) `@f24b29fa`
 
-Operator authorized landing `task/note-map-colors`. Independent review round 4 + local look stand. Do not build more map features. Land evidence: [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md).
+Operator authorized landing `task/note-map-colors`. Independent review round 4 + local look stand. Land evidence: [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md).
 
 ---
 
@@ -21,6 +21,12 @@ behavior**, this board wins.
 code-level findings in Knowtation**. Knowtation was doing the highest-risk work with no governed
 roadmap, no freeze review, and no build-verification gate.
 
+### Signed-in Explore reading session · December 17, 2026
+
+The per-note Connections filter is on Muse staging, branch `feat/explore-note-connections`, product commit `2da64d80a797`. On December 17, all three CI production dependency audits passed at the high threshold. They reported eight moderate findings at the root and one each in the gateway and bridge. Landing the filter on main is a separate release step.
+
+The segment-selection build is implemented on Muse branch `feat/explore-segment-selection` (branched from `feat/explore-note-connections`). One interactive `.note-map-segment` target per distinct saved endpoint pair is rendered in signed-in Explore with roving `tabindex`, `role="button"`, accessible names naming both endpoints and relationship count, visible focus stroke, and `aria-describedby` linking each **Open** button to its row's sentence. BV round 1 ([`docs/reviews/2026-12-17-explore-segment-selection-bv-round1.md`](./reviews/2026-12-17-explore-segment-selection-bv-round1.md)) returned `findings` (BV1 repeated `keydown` on focused **Open** button; BV2 sticky `moved` flag suppressing a later standalone `click` after drag). Both are fixed in `web/hub/note-map.mjs` with regressions in `test/note-neighborhood.test.mjs` (`test/note-neighborhood.test.mjs` + `test/pdf-text.test.mjs`, 66/66 passing). [BV round 2 passed](./reviews/2026-12-17-explore-segment-selection-bv-round2-pass.md) at `205312ba2041`. Fresh Chrome traces close BV1 for both keys and BV2 for both click paths. The two suites passed 66/66. Human reader feedback remains open. See [Note map reading decisions](./KNOWTATION-ROADMAP.md#note-map-reading-decisions).
+
 ### Product-order relay (2026-09-10 — Scooling PRIMARY = OAuth callback submit-loop fix)
 
 **Knowtation:** gateway `/health` **200**; `HUB_JWT_EXPIRY=24h`; Business consent
@@ -28,34 +34,25 @@ roadmap, no freeze review, and no build-verification gate.
 21–27 **DONE** on Scooling. Do **not** re-run RHF-e as PRIMARY. *(These are doc-sourced from the
 2026-08-29/30 probes; not re-verified 2026-09-05.)*
 
-**Scooling product order wins:** Paste from **Scooling** (`ok -C ~/scooling next`). Knowtation has no
-startable owned build after NOTE-MAP-OPEN-b land. Gabriel rows 30/31 stay held unless Scooling says
-otherwise.
+**Scooling product order wins:** Paste from **Scooling** (`ok -C ~/scooling next`) for cross-repo sequencing. Gabriel rows 30/31 stay held unless Scooling says otherwise.
 
 ---
 
 <!-- overseer:next role=primary lane=product status=live -->
-## NEXT SESSION — No Knowtation-owned startable build
+## NEXT SESSION — Signed-in Explore after segment selection
 
-**Model: Operator** · 2026-12-14
+**Model: Thinking** · 2026-12-17
 
-NOTE-MAP-OPEN-b is **LANDED** ([PR #329](https://github.com/aaronrene/knowtation/pull/329)). Do not build more map features. Do not open a new map review unless the operator asks. KD-P1 stays parked at FINDINGS. Product sequencing belongs on Scooling.
+Segment selection is **DONE** on Muse `feat/explore-segment-selection`. Overseer Kit 0.1.0 matched independent pass `71748902af1e` to builder session `97b94e28-320b-4050-ae6c-cffc9eb10711` for product commits `9ff45b05b25e` and `205312ba2041`. The pass binds round-two evidence `85c5d75fc903`. The ledger chain verified, and the independent rerun passed all 66 tests. Landing the branch is a separate release decision. [Roadmap closeout](./KNOWTATION-ROADMAP.md#explore-segment-selection) · [Round-two review](./reviews/2026-12-17-explore-segment-selection-bv-round2-pass.md)
 
 ### Paste-ready prompt
 
 ```text
-Model: Operator
+Model: Thinking
 Repo: /Users/aaronrenecarvajal/knowtation-neighborhood
-Branch: main
-
-NOTE-MAP-OPEN-b is LANDED. Muse main sha256:89b926bd… (product tip c3d33abf via PR #329 @99134840; closeout docs PR #330 @f24b29fa).
-Land evidence: docs/reviews/2026-12-14-note-map-open-b-land.md
-Do not build more map features.
-Do not open a new independent review unless the operator asks.
-KD-P1 stays parked at FINDINGS.
-SEC-KN-P6-ROTATE-b R4–R5 stays parked (≥24h quiet window).
-Product order: paste from Scooling (ok -C ~/scooling next).
-This Knowtation board has no startable owned Auto build.
+Explore segment selection is DONE on feat/explore-segment-selection.
+Consult the Scooling roadmap for the next product priority. Human reader
+feedback remains open. Map history is a separate phase.
 ```
 
 Parked: `KD-P1` author revision stays at FINDINGS. No domain Auto.
