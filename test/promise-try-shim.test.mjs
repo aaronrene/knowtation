@@ -1,11 +1,11 @@
 /**
- * Ensures lib/shims/promise-try.mjs can install Promise.try when absent (Node 20 / unpdf).
+ * Ensures lib/shims/promise-try.mjs can install Promise.try when a runtime does not provide it.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 describe('lib/shims/promise-try', () => {
-  it('defines Promise.try when the global is missing (mirrors Node 20 CI)', async () => {
+  it('defines Promise.try when the global is missing', async () => {
     const d = Object.getOwnPropertyDescriptor(Promise, 'try');
     if (!d?.configurable) {
       // Very old runtimes: leave behavior to pdf golden tests

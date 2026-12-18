@@ -8,7 +8,7 @@ const releaseLock = JSON.parse(fs.readFileSync('release/macos/release-lock.json'
 const runtimeFiles = JSON.parse(fs.readFileSync('release/macos/runtime-files.json', 'utf8'));
 
 test('standalone dependency roots resolve exactly in the dedicated lock', () => {
-  assert.equal(runtimePackage.engines.node, '24.21.0');
+  assert.equal(runtimePackage.engines.node, '24.24.0');
   assert.equal(runtimePackage.engines.npm, releaseLock.node.npmVersion);
   for (const [name, version] of Object.entries(runtimePackage.dependencies)) {
     assert.equal(runtimeLock.packages[`node_modules/${name}`]?.version, version, name);

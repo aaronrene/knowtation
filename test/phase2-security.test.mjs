@@ -132,21 +132,19 @@ describe('2.4 Dockerfile: non-root user, pinned tag, npm ci', () => {
     assert.ok(fs.existsSync(dockerfilePath), 'hub/Dockerfile must exist');
   });
 
-  test('base image tag is pinned to a specific version (not just node:20-alpine)', () => {
+  test('base image tag is pinned to the Node.js 24.24.0 security release', () => {
     const content = load();
-    // Pinned format: node:20.X.Y-alpineX.YY  — not the generic floating tag
-    assert.ok(
-      /FROM node:20\.\d+\.\d+-alpine/.test(content),
-      'Dockerfile must pin the base image to a specific patch version (e.g. node:20.19.0-alpine3.21)'
+    assert.match(
+      content,
+      /^FROM node:24\.24\.0-alpine3\.25\s*$/m,
+      'Dockerfile must pin node:24.24.0-alpine3.25'
     );
   });
 
-  test('Dockerfile does not use generic floating node:20-alpine tag', () => {
+  test('Dockerfile does not use a floating Node tag', () => {
     const content = load();
-    assert.ok(
-      !/FROM node:20-alpine\b/.test(content),
-      'Dockerfile must not use the generic floating node:20-alpine tag'
-    );
+    assert.doesNotMatch(content, /^FROM node:(?:20|22|24|26)(?:-alpine)?\s*$/m);
+    assert.doesNotMatch(content, /^FROM node:24\.24-alpine/m);
   });
 
   test('Dockerfile creates and uses a non-root user', () => {
