@@ -7,9 +7,9 @@ This tip adds `scripts/muse-bridge-git-export.py` (SIGPIPE ignored) and wires
 `muse-bridge-deploy.sh` to it; export also excludes `.cursor/hooks.json` and
 `.cursor/hooks/**`. Encryption tip **V** untouched. KD-P1 R1 remains **FINDINGS**.
 
-**Signed-in Explore** · Segment selection is **DONE** on `feat/explore-segment-selection` after round-two build verification and independent review. [Phase record](#explore-segment-selection)
+**Signed-in Explore** · Connections filter and segment selection landed on 2026-12-17 via [PR #340](https://github.com/aaronrene/knowtation/pull/340). **HOSTED-MAP-b is DONE on `feat/hosted-map-b`.** Round 4 passed on Node 24.24.0. The next step is an operator-authorized Tier-3 land or rebase onto current Muse `main`. [Explore phase](#explore-segment-selection) · [Hosted map](#hosted-map-b)
 
-**Node runtime pin.** Muse `main` pins CI, `.nvmrc`, `hub/Dockerfile`, and the bundled Mac runtime to Node.js **24.24.0**. This is a security pin, not a roadmap phase.
+**Node runtime pin LANDED** 2026-12-18 — Muse `main` `sha256:ac7016a4…` → muse-mirror [PR #342](https://github.com/aaronrene/knowtation/pull/342) `@829b188f`. CI, `.nvmrc`, `hub/Dockerfile`, and the bundled Mac runtime pin Node.js **24.24.0**. This is a security pin, not a roadmap phase. [Land evidence](./reviews/2026-12-18-node-runtime-24-24-0-land.md)
 
 **NOTE-MAP-OPEN-b LANDED** 2026-12-14 — Muse `main` `sha256:c3d33abf…` → muse-mirror [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`. KD-P1 stays parked at FINDINGS. Cross-repo product order lives on Scooling (`ok -C ~/scooling next`). [Land evidence](./reviews/2026-12-14-note-map-open-b-land.md)
 
@@ -48,7 +48,7 @@ In Muse commit `2da64d80a797` on `feat/explore-note-connections`, **Show connect
 <a id="next-map-phase--model-auto-build-verification-passed-on-featexplore-segment-selection"></a>
 <a id="explore-segment-selection"></a>
 
-### Next map phase · Explore segment selection · Model: Auto · DONE
+### Next map phase · Explore segment selection · Model: Auto · DONE + LANDED 2026-12-17
 
 Implement line-to-sentence navigation in signed-in Explore. Use one target per pair of saved endpoints. Group by endpoint pair in either direction, while retaining each row’s original source, target, type, sentence and order. A crossing between lines with different endpoints does not group them.
 
@@ -63,7 +63,30 @@ Implement line-to-sentence navigation in signed-in Explore. Use one target per p
 
 - **Independent review — pass, 2026-12-17.** The reviewer confirmed the three round-two artifact hashes and reran both suites (66/66). Overseer Kit 0.1.0 verified the ledger chain and matched pass `71748902af1ecd6d388b3a7c2973a23ce339378aababf230891282f685bafd54` to this phase and its original builder session. The pass binds round-two evidence `85c5d75fc903713fd56efe20c3c70363430b43d57578bde4046dc7ff68fa3585`. [Verdict ledger](../.overseer/honesty/VERDICT-LEDGER.jsonl)
 
+- **Landed — 2026-12-17 (operator-authorized Tier 3).** Pushed `feat/explore-segment-selection` (`sha256:cb0f125796ba`, descendant of `feat/explore-note-connections` `sha256:02832bf491be`) to Muse `staging`, merged into Muse `main` at `sha256:6ea97aaec03fa9d66852a9254c1e7b98a24c02ef8a3701bed70598f0df0273e7` (clean 3-way merge, 0 conflicts), bumped `hub.css` and `note-map.mjs` cache-bust tags to `?v=20261217-explore` with updated `/hub` & `/hub/*` inline module CSP hash (`sha256-XR9IfMsslPrMWBZAEBZIeRXhdVLef4+zGEF0m/q1zuw=`) and `test/hub-section-source-ui-runtime.test.mjs` pin at `sha256:5a8bfdfea61244cfc4d6c904446d1efb2379ab83f7f04af2ca78a353a07917bb`, and pushed Muse `main` to `staging/main`. Local regression suites passed **77/77** (`test/note-neighborhood.test.mjs`, `test/pdf-text.test.mjs`, `test/frontend-netlify-build.test.mjs`, `test/hub-section-source-ui-runtime.test.mjs`). Mirrored to GitHub via `muse-mirror` (`a21ac62c`) and merged [PR #340](https://github.com/aaronrene/knowtation/pull/340) `@948368c1` (`Secret scanning` + `test (20)` green).
+
 Map history remains a separate follow-up for a reader resuming after opening several notes.
+
+<a id="hosted-map-a"></a>
+
+### Hosted map read · Model: Thinking · HOSTED-MAP-a · DONE 2026-12-17
+
+Freeze review round 4 **pass**. Artifact [`docs/HOSTED-MAP-FREEZE.md`](./HOSTED-MAP-FREEZE.md), digest `sha256:c46870376e3d65bbcd6ae69c408f8be274c10a6a84f17160984a6a00b94f07e0`. The hosted picture is `GET api/v1/notes/map` for the signed-in caller and `X-Vault-Id`, built from that user's canister notes. It is not a note whose path is `map`. No gateway route was added in this phase.
+
+<a id="hosted-map-b"></a>
+
+### Hosted map build · Model: Auto · HOSTED-MAP-b · DONE 2026-12-18
+
+Implemented [`docs/HOSTED-MAP-FREEZE.md`](./HOSTED-MAP-FREEZE.md) on Muse branch `feat/hosted-map-b` (branched from `feat/hosted-map-a`):
+- Added `hub/gateway/hosted-note-map.mjs` (`pictureFromCanisterNotes`, `isHostedNoteMapPath`, `assertNoRefusedPictureInputs`, `unavailableVaultPicture`, `ONE_VAULT_ERROR_BODY`). Pure transform over canister list rows: no filesystem, network, or environment reads; no `loadVaultPicture` or local vault path reference; refused override/identity keys and mismatched `vault_id` fail closed with HTTP 400 `one_vault`; stable path sort keeping earlier duplicate; `effectiveProjectSlug`, `normalizeTags`, and `applyScopeFilterToNotes` applied before edge creation; 500-node cap; thread-mode `chainNotes`; Atlas `filters.project: null`; unreadable/missing/unsafe focus notice `That note is not in this vault picture.`.
+- Wired `hub/gateway/server.mjs`: registered `GET /api/v1/notes/map` (`handleHostedNoteMap`) before `app.use('/api/v1', ...)` (bypassing billing gate), excluded `/api/v1/notes/map` (and trailing slash) from the single-note reader inside `proxyToCanister`, returned 403 `{ error: "Access to this vault is not allowed.", code: "FORBIDDEN" }` for disallowed `agent_access` vaults on that route, set `Cache-Control: private, no-store`, fetched `${CANISTER_URL}/api/v1/notes` with `x-user-id` (`effective_canister_user_id || uid`), `x-actor-id`, `x-vault-id`, and `canisterAuthHeaders()`, and mapped canister failures / unset `CANISTER_URL` to HTTP 200 unavailable picture without forwarding upstream bodies.
+- Added seven-tier suite `test/hosted-note-map.test.mjs` (unit, integration including unset `CANISTER_URL` and `map` / `map.md` / `folder/map`, end-to-end Beacon/Chart/Moth/Lamp via `noteMapHtml` + `readingRows`, stress, data integrity, performance 32.8 ms < 250 ms, security). `node --test test/hosted-note-map.test.mjs test/gateway-hosted-notes-frontmatter.test.mjs test/note-neighborhood.test.mjs` passed **89/89** (exit 0, output sha256 `3d7fe08ddaa07742b67e361c544efed35e44c2cd36a0dd8ca1d2a989cf1b9799`).
+- **BV round 1 (`findings`, 2026-12-18):** Round 1 reported BV1–BV6 at `0dea3519…`. Patches were committed at `a904c2e3…`: BV1 (pre-scope `catalogPaths`), BV2 (case-sensitive `GET`-only route guard excluding `/Map` and `HEAD`), BV3 (`isReadableFrontmatter` + initial `body` guard), BV4 (empty/whitespace/`null` `vault_id` 400 refusal), BV5 (narrow unreadable-focus notice override preserving Atlas/Path prompts), and BV6 (exported and reused `rejectClientVaultOverride` from `lib/note-neighborhood.mjs`, tighter source scan, two-user sentence/path assertions).
+- **BV round 2 (`findings`, 2026-12-18) — BV3 & BV7 patched, pending BV round 3:** Round 2 confirmed **BV1, BV2, BV4, BV5, and BV6** closed (and V1, V4, V5, V7 passed) at `a904c2e3…` (89/89 passing, output sha256 `853d6691574089a2a8d9de96bfdefc2a0620d78732af19e3e652618332e98dfb`), leaving **BV3** open (`null` and missing `body` were coerced to `''`) and adding **BV7** (dropped unreadable rows omitted from `catalogPaths` while `catalogComplete: true` caused `target.md` to be reported as unsaved). Both are now patched in `hub/gateway/hosted-note-map.mjs` with regressions in `test/hosted-note-map.test.mjs`: require `typeof row.body === 'string'`, and populate `catalogPaths` from `knownSafePaths` collected for every safe canister path before readability/scope filtering. Re-ran `node --test test/hosted-note-map.test.mjs test/gateway-hosted-notes-frontmatter.test.mjs test/note-neighborhood.test.mjs`: **89/89** passing (exit 0, output sha256 `84208cc352812f2bce1abb71dafa2c9e21dbf0d508fc3356b80eaee3b7e7778f`).
+- **BV round 3 (`findings`, 2026-12-18) — BV8 & BV9 patched, pending BV round 4:** Round 3 confirmed **BV3 and BV7** closed (so **BV1–BV7** are all confirmed closed; V1, V4, V5, V6, V7, V8 passed) at `328e95db…` (89/89 passing, output sha256 `a45408cd64b799dc7af11021389560631c831293d37f3d3df9c63be8de577f37`), and reported two new findings: **BV8** (`show_tags=true` and `show_files=true` strings ignored on HTTP queries) and **BV9** (a later readable duplicate could replace an unreadable earlier row because deduplication ran after readability filtering). Both are now patched in `hub/gateway/hosted-note-map.mjs` with regressions in `test/hosted-note-map.test.mjs`: accept `'true'` for `show_tags` and `show_files`, and run stable-sort + deduplication (keeping the earliest canister row per safe path) *before* readability filtering and `catalogPaths` derivation. Re-ran `node --test test/hosted-note-map.test.mjs test/gateway-hosted-notes-frontmatter.test.mjs test/note-neighborhood.test.mjs`: **89/89** passing (exit 0, output sha256 `1f71f6257d9d05c32652cadef6988342526431153a5c2f2e617d84c05f80aff1`).
+- **BV round 4 passed on 2026-12-18.** V1–V8 and independent review passed at Muse `030cf673`. The HTTP route accepts `show_tags=true` and `show_files=true`. Safe paths are sorted and deduplicated before catalog creation and readability checks. An unreadable first row prevents a later duplicate from contributing a title or edge. All 89 tests passed on Node 24.24.0. [Round-4 test output](./evidence/hosted-map-b/round-4/regressions.txt) · [Verdict ledger](../.overseer/honesty/VERDICT-LEDGER.jsonl)
+
+**Queued, not next.** Local Hub sign-in shows "This session could not be made durable" because the page calls `POST /api/v1/auth/establish-refresh` and the local server does not mount that route. The hosted gateway does. Tracked as [issue #341](https://github.com/aaronrene/knowtation/issues/341). Do not fold it into HOSTED-MAP-b.
 
 ## Phase Model Key
 
@@ -86,8 +109,10 @@ then **`{step}b` (Auto)** in `docs/KNOWTATION-OVERSEER-HANDOVER.md`. Every next-
 | **Product API** | `api.knowtation.store` live · MCP `https://mcp.knowtation.store/mcp` · Calendar 1D live · Hub OAuth = Google + GitHub + **Apple exchange live** |
 | **Apple / T15** | **KN-APPLE land + Operator T1 DONE** — [KN #295](https://github.com/aaronrene/knowtation/pull/295) `@c2a77b1`. |
 | **Product order (Scooling)** | Scooling PRIMARY moved **off** the Gabriel wait to row **42 SC-BRAIN-LIVE-1a** (theBRAIN auth seam). Rows 32 + 34 **LANDED** ([SC #355](https://github.com/aaronrene/scooling/pull/355) `@fc2ad70f`). Gabriel rows 30/31 held in background. RHF retail 21–27 **DONE**. |
-| **Signed-in Explore** | Segment selection **DONE** on the feature branch. Human reader feedback remains open. Map history is a separate phase. [Phase record](#explore-segment-selection) |
-| **Only Knowtation-owned item** | **SEC-KN-P6-ROTATE-b R4–R5** — needs a ≥24h quiet window. This is the **same item** as Scooling ROADMAP row **38**; do not track it as two. |
+| **Signed-in Explore** | Connections filter + segment selection **DONE + LANDED 2026-12-17** (Muse `main` `sha256:5a8bfdfe…` → [PR #340](https://github.com/aaronrene/knowtation/pull/340) `@948368c1`). Live Map still returns **Not found** on hosted accounts. [Phase record](#explore-segment-selection) |
+| **Startable next** | Operator-authorized Tier-3 land of `feat/hosted-map-b` or rebase onto current Muse `main` with its Node 24.24.0 pin. [Hosted map](#hosted-map-b) |
+| **Queued after that** | **LOCAL-SESSION-DURABILITY** — local OAuth banner. [Issue #341](https://github.com/aaronrene/knowtation/issues/341). Not part of the hosted map. |
+| **Parked Knowtation-owned item** | **SEC-KN-P6-ROTATE-b R4–R5** — needs a ≥24h quiet window. This is the **same item** as Scooling ROADMAP row **38**; do not track it as two. |
 | **Queued on Gabriel** | **CODEX-HUB-FLOW-PROPOSAL** — blocked behind Scooling row 31 (MuseHub #152). Not startable. |
 | **Known footprint deviation** | Intentional `MUSE-BRIDGE-WORKFLOW.md` / `muse-bridge-deploy.sh` preserve — do not "repair" by kit re-sync |
 
@@ -103,12 +128,12 @@ Every product row below is **DONE** except two, and neither is startable work:
 | `AIP-b` Operator T2 live smoke | Optional residual; never claimed as done |
 | `legacy_session` KN0 re-probe | Optional; needs a fresh prod JWT + local `KNOWTATION_SESSION_SECRET` |
 
-**Implication for session planning:** do not open a Knowtation chat looking for work. Knowtation's
-role right now is to keep serving Scooling (Hub API, MCP, delegation, retail helper), all of which
-is live. The seam chapter in Scooling/theBRAIN does not need a Knowtation change — though
-**SC-BRAIN-LIVE-4 (TOOLS)** will eventually route skill results toward the vault, and
-`SC-BRAIN-TOOLS-FREEZE` **T8** forbids a Knowtation write from a skill result without
-review-before-write. Expect a Knowtation row only when that seam is reached.
+**Session planning (updated 2026-12-18).** The HOSTED-MAP-b build is DONE. Its Tier-3 land or rebase awaits operator authorization. The 2026-09-02 "do not open a Knowtation chat looking for work" line does not
+apply to that row. The parked rows below are still not next steps. Knowtation also keeps serving
+Scooling (Hub API, MCP, delegation, retail helper). The seam chapter in Scooling/theBRAIN does not
+need a Knowtation change for this map work. **SC-BRAIN-LIVE-4 (TOOLS)** will eventually route skill
+results toward the vault, and `SC-BRAIN-TOOLS-FREEZE` **T8** forbids a Knowtation write from a skill
+result without review-before-write.
 
 ## Build queue
 
@@ -162,7 +187,10 @@ review-before-write. Expect a Knowtation row only when that seam is reached.
 | **CODEX-HUB-GRANT-UI** | **Thinking → Auto** | **SUPERSEDED by passed RHF freeze** | Personal server renewal and Settings eligibility are specified by RHF-b; generic mint remains privileged. |
 | **CODEX-HUB-FLOW-PROPOSAL** | **Thinking → Auto** | **QUEUED** | Codex Flow/Path output is a proposal only (Scooling row 31). Never silent apply. |
 | **NOTE-MAP-OPEN-a** | **Thinking** | **DONE 2026-12-12** | Freeze review round 3 **pass**. Artifact [`docs/NOTE-MAP-OPEN-FREEZE.md`](./NOTE-MAP-OPEN-FREEZE.md), digest `sha256:247f31b92227597695b5cf326815e734cfd7602230e6d9a4dab559c46db93f35`. Three slices specified. No code. |
-| **NOTE-MAP-OPEN-b** | **Auto** | **DONE + LANDED 2026-12-14** — Muse `main` `sha256:c3d33abf…` → [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`; land evidence [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md) | Slices 1–3 cover the note reader and neighborhood, walking and expanding, missing-note proposals and Mermaid export. Independent round 4 closed the round-3 findings against Muse `8d5425a7`. Layout fix `6b455151` spaces missing-link marks. The local look accepted the spacing. Dashed squares stay non-notes. Explore is the whole-vault saved-note view. Homepage and Hub share one drawing file, so land is one branch. The map frame fits one window, and the saved-note name opens the note. The sentences sit beside the picture. A second note keeps its name and draws the path. Open is the accent button at the top of the writing, and the filled circle opens the note. A long PDF extract becomes paragraphs in the preview. The operator accepted that local look on 2026-12-14. Focused tests passed 54/54, and PDF preview tests passed 7/7. CI pin fix-forward aligned SectionSource `hub.js`/`hub.css` cache-bust pins to `20261214c`. |
+| **NOTE-MAP-OPEN-b** | **Auto** | **DONE + LANDED 2026-12-14** — Muse `main` `sha256:c3d33abf…` → [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`; land evidence [`docs/reviews/2026-12-14-note-map-open-b-land.md`](./reviews/2026-12-14-note-map-open-b-land.md) | Slices 1–3 cover the note reader and neighborhood, walking and expanding, missing-note proposals and Mermaid export. Independent round 4 closed the round-3 findings against Muse `8d5425a7`. Layout fix `6b455151` spaces missing-link marks. The local look accepted the spacing. Dashed squares stay non-notes. Explore is the whole-vault saved-note view. Homepage and Hub share one drawing file, so land is one branch. The map frame fits one window, and the saved-note name opens the note. The sentences sit beside the picture. A second note keeps its name and draws the path. Open is the accent button at the top of the writing, and the filled circle opens the note. A long PDF extract becomes paragraphs in the preview. The operator accepted that local look on 2026-12-14. Focused tests passed 54/54, and PDF preview tests passed 7/7. CI pin fix-forward aligned SectionSource `hub.js`/`hub.css` cache-bust pins to `20261214c`. The hosted gateway still has no picture route. |
+| **HOSTED-MAP-a** | **Thinking** | **DONE 2026-12-17** | Freeze review round 4 **pass**. Artifact [`docs/HOSTED-MAP-FREEZE.md`](./HOSTED-MAP-FREEZE.md), digest `sha256:c46870376e3d65bbcd6ae69c408f8be274c10a6a84f17160984a6a00b94f07e0`. No route code. |
+| **HOSTED-MAP-b** | **Auto** | **DONE 2026-12-18** on `feat/hosted-map-b`. Round 4 passed V1–V8 and independent review. | The hosted gateway builds the caller’s map from the authorized canister note list. BV1–BV9 closed. All 89 tests passed on Node 24.24.0. [Round-4 test output](./evidence/hosted-map-b/round-4/regressions.txt) |
+| **LOCAL-SESSION-DURABILITY** | **Thinking → Auto** | **QUEUED** — [issue #341](https://github.com/aaronrene/knowtation/issues/341) | After HOSTED-MAP. Local OAuth already sets the refresh cookie, then the page calls `POST /api/v1/auth/establish-refresh`, which exists only on the hosted gateway. The local Hub returns 404 and the banner says the session could not be made durable. Signing in again repeats it. Freeze the local behavior, then fix the local route or stop the false warning. Do not change hosted establish-refresh. |
 
 > **Hub UI redesign** is a **separate lane** — see [`HUB-UI-ROADMAP.md`](./HUB-UI-ROADMAP.md) + [`HUB-UI-HANDOVER.md`](./HUB-UI-HANDOVER.md). It must not alter this board's product NEXT. (HUB-DASH-IA landed 2026-07-31 via muse-mirror PR #286.)
 

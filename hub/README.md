@@ -140,6 +140,8 @@ Circle size follows the number of distinct saved notes pointing directly to each
 
 The public homepage uses bundled samples. Selecting a saved circle there pins its connections. Opening the note body requires the signed-in Hub.
 
+On a local Hub, the signed-in picture comes from `GET /api/v1/notes/map` in `hub/server.mjs`. The hosted API does not serve that picture yet. A signed-in Map on knowtation.store currently shows the canister's **Not found** response, because the gateway treats that path as a request for a note named `map`. Hosted map read is [HOSTED-MAP-a](../docs/KNOWTATION-ROADMAP.md#hosted-map-a).
+
 ## Note provenance (self-hosted Hub)
 
 On **`POST /api/v1/notes`**, **`POST /api/v1/import`** (second pass on each imported path), **`POST /api/v1/capture`**, and **proposal approve**, the Hub merges **server-controlled** YAML frontmatter so clients cannot forge identity:

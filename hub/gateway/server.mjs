@@ -32,6 +32,14 @@ import { recordIndexingTokensAfterBridgeIndex } from './billing-index-usage.mjs'
 import { runBillingGate } from './billing-middleware.mjs';
 import { mergeHostedNoteBodyForCanister, isPostApiV1Notes, isNoteWriteRequest } from './apply-note-provenance.mjs';
 import { deriveFacetsFromCanisterNotes, materializeListFrontmatter } from './note-facets.mjs';
+import {
+  assertNoRefusedPictureInputs,
+  isHostedNoteMapPath,
+  ONE_VAULT_ERROR_BODY,
+  pictureFromCanisterNotes,
+  unavailableVaultPicture,
+  VaultBoundaryError,
+} from './hosted-note-map.mjs';
 import { applyGatewayCors, isWwwApexPair } from './cors-middleware.mjs';
 import {
   parseHostedHubJwtExpirySeconds,
@@ -533,6 +541,10 @@ app.use('/api/v1', (req, res, next) => {
   if (isAgentAccessPayload(payload)) {
     const vaultId = String(req.headers['x-vault-id'] || 'default').trim() || 'default';
     if (!assertAgentVaultAllowed(payload, vaultId)) {
+      if (req.method === 'GET' && isHostedNoteMapPath(effectiveRequestPath(req))) {
+        res.set('Cache-Control', 'private, no-store');
+        return res.status(403).json({ error: 'Access to this vault is not allowed.', code: 'FORBIDDEN' });
+      }
       return res.status(403).json({ error: 'vault forbidden for agent credential', code: 'AGENT_VAULT_FORBIDDEN' });
     }
   }
@@ -3033,6 +3045,95 @@ app.post('/api/v1/import-url', async (req, res) => {
   });
 });
 
+/**
+ * GET /api/v1/notes/map — build the hosted vault picture from the caller's
+ * canister note list (docs/HOSTED-MAP-FREEZE.md). Never proxies to the
+ * single-note canister URL and never reads a local vault path.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ */
+async function handleHostedNoteMap(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  const uid = getUserId(req);
+  if (!uid) {
+    return res.status(401).json({ error: 'Unauthorized', code: 'UNAUTHORIZED' });
+  }
+  const vaultId = String(req.headers['x-vault-id'] || 'default').trim() || 'default';
+  const bearerPayload = getBearerPayload(req);
+  if (isAgentAccessPayload(bearerPayload) && !assertAgentVaultAllowed(bearerPayload, vaultId)) {
+    return res.status(403).json({ error: 'Access to this vault is not allowed.', code: 'FORBIDDEN' });
+  }
+  try {
+    assertNoRefusedPictureInputs(req.query, req.body, vaultId);
+  } catch (e) {
+    if (e instanceof VaultBoundaryError || e?.code === 'one_vault') {
+      return res.status(400).json(ONE_VAULT_ERROR_BODY);
+    }
+    throw e;
+  }
+  const hctx = await getHostedAccessContext(req);
+  if (hctx && Array.isArray(hctx.allowed_vault_ids) && !hctx.allowed_vault_ids.includes(vaultId)) {
+    return res.status(403).json({ error: 'Access to this vault is not allowed.', code: 'FORBIDDEN' });
+  }
+  const effective =
+    hctx && typeof hctx.effective_canister_user_id === 'string' && hctx.effective_canister_user_id
+      ? hctx.effective_canister_user_id
+      : uid;
+  const scope = scopeActiveForGateway(hctx) ? hctx.scope : null;
+
+  if (!CANISTER_URL) {
+    return res.status(200).json(unavailableVaultPicture(vaultId, req.query));
+  }
+
+  const url = `${CANISTER_URL}/api/v1/notes`;
+  let upstream;
+  try {
+    upstream = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'x-user-id': effective,
+        'x-actor-id': uid,
+        'x-vault-id': vaultId,
+        ...canisterAuthHeaders(),
+      },
+    });
+  } catch (e) {
+    console.warn('[gateway] note map canister list fetch error', e?.code || 'NETWORK_ERROR');
+    return res.status(200).json(unavailableVaultPicture(vaultId, req.query));
+  }
+
+  if (!upstream.ok) {
+    console.warn('[gateway] note map canister list non-ok', upstream.status);
+    return res.status(200).json(unavailableVaultPicture(vaultId, req.query));
+  }
+
+  let data;
+  try {
+    const text = await upstream.text();
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    console.warn('[gateway] note map canister list invalid JSON', upstream.status);
+    return res.status(200).json(unavailableVaultPicture(vaultId, req.query));
+  }
+
+  if (!data || !Array.isArray(data.notes)) {
+    console.warn('[gateway] note map canister list missing notes array', upstream.status);
+    return res.status(200).json(unavailableVaultPicture(vaultId, req.query));
+  }
+
+  const picture = pictureFromCanisterNotes(vaultId, data.notes, req.query, scope);
+  return res.status(200).json(picture);
+}
+
+app.get('/api/v1/notes/map', (req, res, next) => {
+  if (req.method !== 'GET' || !isHostedNoteMapPath(effectiveRequestPath(req))) {
+    return next();
+  }
+  return handleHostedNoteMap(req, res);
+});
+
 // GET /api/v1/notes/facets — aggregate from canister list (Hub filter dropdowns / overview parity)
 app.get('/api/v1/notes/facets', async (req, res) => {
   const uid = getUserId(req);
@@ -3889,11 +3990,15 @@ async function proxyToCanister(req, res) {
   if (req.method === 'GET' && pathOnly === '/api/v1/notes') {
     return gatewayProxyGetNotesList(req, res, uid, effective, hctx);
   }
+  if (req.method === 'GET' && isHostedNoteMapPath(pathOnly)) {
+    return handleHostedNoteMap(req, res);
+  }
   const noteSubPrefix = '/api/v1/notes/';
   if (
     req.method === 'GET' &&
     pathOnly.startsWith(noteSubPrefix) &&
-    pathOnly !== '/api/v1/notes/facets'
+    pathOnly !== '/api/v1/notes/facets' &&
+    !isHostedNoteMapPath(pathOnly)
   ) {
     const rest = pathOnly.slice(noteSubPrefix.length);
     if (rest) {
