@@ -2353,7 +2353,7 @@
   (function () {
     var host = typeof location !== 'undefined' && location.hostname;
     var gateway = (host === 'knowtation.store' || host === 'www.knowtation.store')
-      ? 'https://knowtation-gateway.netlify.app'
+      ? 'https://api.knowtation.store'
       : (typeof location !== 'undefined' ? location.origin : '');
     document.querySelectorAll('.cta-signin').forEach(function (a) {
       var p = a.getAttribute('data-provider');

@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { parseHTML } from 'linkedom';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -51,6 +53,23 @@ test('homepage Netlify config publishes web and does not build the API', () => {
   const root = fs.readFileSync(path.join(repoRoot, 'netlify.toml'), 'utf8');
   assert.match(root, /publish\s*=\s*"public"/);
   assert.match(root, /functions\s*=\s*"netlify\/functions"/);
+});
+
+test('homepage login buttons start on the callback host and preserve self-hosted login', () => {
+  const html = fs.readFileSync(path.join(repoRoot, 'web/index.html'), 'utf8');
+  for (const [origin, gateway] of [
+    ['https://knowtation.store', 'https://api.knowtation.store'],
+    ['https://www.knowtation.store', 'https://api.knowtation.store'],
+    ['http://localhost:3333', 'http://localhost:3333'],
+  ]) {
+    const { document } = parseHTML(html);
+    for (const script of document.querySelectorAll('script:not([src]):not([type])')) {
+      runInNewContext(script.textContent, { document, location: new URL(origin), setInterval() {} });
+    }
+    for (const provider of ['google', 'github']) {
+      assert.equal(document.getElementById('main-signin-' + provider).href, gateway + '/auth/login?provider=' + provider);
+    }
+  }
 });
 
 test('homepage security headers allow the current inline scripts and same-origin fetches', () => {
