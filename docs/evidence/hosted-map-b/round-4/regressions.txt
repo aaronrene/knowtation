@@ -1,0 +1,138 @@
+[gateway] MCP OAuth/session endpoints skipped on Netlify (stateful sessions require persistent server)
+[gateway] Phase C agent credentials mounted at /api/v1/auth/agent
+▶ hosted gateway note frontmatter normalization
+  ✔ direct GET returns frontmatter object when upstream stores an object (16.731417ms)
+  ✔ direct GET parses hosted JSON-string frontmatter into an object (3.304375ms)
+  ✔ direct GET exposes approved proposal tags and workflow fields (1.690875ms)
+  ✔ list, facets, search, and direct GET agree on proposal note tags (19.960333ms)
+✔ hosted gateway note frontmatter normalization (335.324458ms)
+[gateway] MCP OAuth/session endpoints skipped on Netlify (stateful sessions require persistent server)
+[gateway] Phase C agent credentials mounted at /api/v1/auth/agent
+▶ hosted-note-map: unit
+  ✔ returns distinct wiki and markdown edges between the same pair (13.594375ms)
+  ✔ keeps a note stored at path "map" as a saved node, not a note document (0.670375ms)
+  ✔ returns chooser notice for Neighborhood without focus and unreadable notice for unknown/unsafe focus (1.593333ms)
+  ✔ Explore with no focus draws every visible note and empty vault is 0 notes matched (1.302583ms)
+  ✔ applies scope filter before edges are built (1.19225ms)
+  ✔ caps 501 notes at 500 sorted paths with truncation metadata (2.268209ms)
+  ✔ show_files adds no file nodes and Atlas keeps filters.project null while preserving tag filter (1.9435ms)
+  ✔ omits unsafe paths and keeps the earlier row on duplicate paths (0.728083ms)
+  ✔ throws VaultBoundaryError for truthy graph or mismatched vault_id before reading titles (1.432042ms)
+  ✔ matches exact map pathname with optional trailing slash and query only (0.11725ms)
+  ✔ builds thread-mode chainNotes from kept rows sorted by date then path (0.340833ms)
+✔ hosted-note-map: unit (25.941083ms)
+▶ hosted-note-map: gateway integration & security
+  ✔ serves GET /api/v1/notes/map (and trailing slash) from canister list without hitting note URL (20.9ms)
+  ✔ still proxies GET /api/v1/notes/map.md to the single-note reader (8.556458ms)
+  ✔ selects vault from X-Vault-Id and rejects disagreeing vault_id with 400 before fetch (6.669458ms)
+  ✔ applies hosted context scope before returning the picture (1.555625ms)
+[gateway] note map canister list non-ok 404
+[gateway] note map canister list non-ok 500
+[gateway] note map canister list invalid JSON 200
+[gateway] note map canister list missing notes array 200
+[gateway] note map canister list fetch error ECONNREFUSED
+  ✔ returns 200 unavailable picture without retrying note URL when canister fails (4.435875ms)
+  ✔ returns 401 with no nodes when unauthenticated (0.516709ms)
+  ✔ returns 403 with no note data for wrong allowed_vault_ids and disallowed agent_access vault (1.028416ms)
+  ✔ isolates two users with the same vault id and same path "map", ignoring client x-user-id header (4.311916ms)
+[gateway] MCP OAuth/session endpoints skipped on Netlify (stateful sessions require persistent server)
+[gateway] Phase C agent credentials mounted at /api/v1/auth/agent
+  ✔ rejects refused query and JSON body keys with 400 before canister fetch (15.100375ms)
+  ✔ source scan: hosted-note-map.mjs avoids local vault path and loadVaultPicture; handler calls pictureFromCanisterNotes (0.572458ms)
+✔ hosted-note-map: gateway integration & security (302.662833ms)
+▶ hosted-note-map: unset CANISTER_URL
+  ✔ returns 200 unavailable picture when CANISTER_URL is unset (2.707666ms)
+✔ hosted-note-map: unset CANISTER_URL (7.523167ms)
+▶ hosted-note-map: end-to-end
+  ✔ renders Explore segments and connection filter for Beacon, Chart, Moth, Lamp (1.901708ms)
+✔ hosted-note-map: end-to-end (1.948625ms)
+▶ hosted-note-map: stress
+  ✔ stays within 500-node cap with a hub linked from all 500 and repeated expand (40.320541ms)
+✔ hosted-note-map: stress (40.390583ms)
+▶ hosted-note-map: data integrity
+  ✔ shuffled rows produce identical nodes, edges, list, and coordinates, and preserve scope & map path (1.068167ms)
+✔ hosted-note-map: data integrity (1.121792ms)
+▶ hosted-note-map: performance
+  ✔ shapes Neighborhood (1 focus, 1 hop, 500 notes of 1 link each) in under 250 ms with no network call (33.62575ms)
+✔ hosted-note-map: performance (33.669167ms)
+▶ note map unit
+  ✔ sizes quiet notes below notes the vault relies on (0.412917ms)
+  ✔ names both notes when no path connects them and keeps the second note selected (8.959042ms)
+  ✔ says what kind of connection a line is (0.166042ms)
+  ✔ keeps line styles distinct without relying on color (0.048333ms)
+  ✔ keeps History off Persona and Roads off Place, and lifts the softer line colors (0.377792ms)
+  ✔ moves keyboard selection around the drawn notes (0.046459ms)
+  ✔ zooms around the pointer and refuses to zoom without limit (0.136792ms)
+  ✔ spreads many notes into one field and keeps linked notes nearer (7.97825ms)
+  ✔ limits a neighborhood to the requested hop and drops a second vault (0.545791ms)
+  ✔ sizes circles from distinct notes that point here (0.672584ms)
+  ✔ names saved, unresolved, domain, tag, file, and memory marks (3.386875ms)
+  ✔ spaces missing links, keeps a short name, and draws a line to each one (9.837125ms)
+  ✔ fits a tall neighborhood in one square frame and names the saved circle (0.239875ms)
+  ✔ caps tags, intersects a place with a line, and names a known passage (0.844ms)
+  ✔ names both saved ends of a line away from the focus, and an isolated note (0.152709ms)
+  ✔ puts Connections immediately after the matched count in signed-in Explore (57.325709ms)
+  ✔ filters only the signed-in Explore reading list by either saved endpoint (8.236625ms)
+  ✔ selects drawn Explore segments by pointer and keyboard to reveal matching Connections rows (10.872959ms)
+  ✔ groups opposite-direction pairs, skips non-saved or self loops, and escapes adversarial titles (4.093625ms)
+  ✔ walks one causal or follows step and expands that circle once (7.514666ms)
+  ✔ keeps propose apart from selection and matches Mermaid to the ordered rows (0.915375ms)
+  ✔ omits a hidden saved target, refuses an ambiguous path, and will not expand a filtered-out note (0.846041ms)
+  ✔ drops the draft once the same name is saved in another folder (3.811583ms)
+  ✔ creates a missing note once and leaves an existing file untouched (1.3335ms)
+✔ note map unit (129.86125ms)
+▶ note map integration
+  ✔ loads a path between two vault notes and names them when they are not linked (4.970667ms)
+  ✔ builds the picture from the vault graph and the existing queries (5.362042ms)
+  ✔ draws a project, a folder, and a causal thread without the rest of the vault (6.809583ms)
+  ✔ reads one vault through the map loader the Hub route uses (14.939ms)
+  ✔ reads a temporary vault through the authenticated map route (263.364583ms)
+  ✔ walks the open note to a new picture and expands one filtered branch (246.9475ms)
+  ✔ submits a missing-note proposal, rejects a second create, and exports the filtered picture (244.078334ms)
+✔ note map integration (786.770208ms)
+▶ note map end to end
+  ✔ puts the writing beside the picture and keeps the second note when it changes (1.551208ms)
+  ✔ paints the same sentences as the lines, with the line style in the legend (27.076625ms)
+  ✔ ships the current Explore projection and uses its saved-note colors and labels in both samples (76.787917ms)
+  ✔ pins the homepage samples and opens a signed-in note from the circle, the sentence, and Enter (86.338084ms)
+  ✔ uses the keyboard and the pointer to walk both chains, then expands one circle (23.192083ms)
+  ✔ cancels then submits Propose a note and parses Mermaid from the same screen (11.821625ms)
+✔ note map end to end (226.986834ms)
+▶ note map stress
+  ✔ names every note on a long path and keeps the destination (0.646416ms)
+  ✔ does not draw past the graph truncation (154.139667ms)
+  ✔ caps a shared tag, keeps one file square, and drops a stale picture (0.842417ms)
+  ✔ expands a busy note twice and takes one step around a follows cycle (104.61875ms)
+  ✔ double-submits one draft intent and exports a dense neighborhood once per relation (230.1615ms)
+✔ note map stress (490.600792ms)
+▶ note map data integrity
+  ✔ repeats an unlinked path after the graph order changes (0.191667ms)
+  ✔ keeps the list, the filters, the path, and the impact distances on the same edges (8.918083ms)
+  ✔ reports links added, links removed, and notes renamed for two snapshots of one vault (0.361917ms)
+  ✔ keeps saved-note positions when the graph order and the overlays change (2.232208ms)
+  ✔ repeats an expansion without changing the chain or the note bytes (3.360833ms)
+  ✔ creates the missing note only after approve and keeps exports byte-identical (241.631666ms)
+✔ note map data integrity (256.878542ms)
+▶ note map performance
+  ✔ finds that two notes are unlinked without walking the vault slowly (0.320708ms)
+  ✔ shapes a truncated vault neighborhood quickly (12.387291ms)
+  ✔ lays out an explore field of many notes quickly (4.709792ms)
+  ✔ recolors, pans, and hovers without searching (1.628042ms)
+  ✔ draws the entrance once and does not keep laying out after it settles (1.003542ms)
+  ✔ expands the incident neighbors of one note and opens one reader step (2.84825ms)
+  ✔ exports Mermaid from displayed rows without retrieval and opens a draft without writes (5.499042ms)
+✔ note map performance (28.56125ms)
+▶ note map security
+  ✔ does not keep an unsafe second note or render its title as markup (3.17425ms)
+  ✔ refuses a second vault, a client vault path, and path escape (12.692333ms)
+  ✔ does not walk or expand a hidden, stale, or non-note target (2.365459ms)
+  ✔ refuses unsafe propose targets and keeps adversarial labels inert in Mermaid (228.1785ms)
+✔ note map security (246.557709ms)
+ℹ tests 89
+ℹ suites 15
+ℹ pass 89
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2257.632167
