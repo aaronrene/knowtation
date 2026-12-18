@@ -729,6 +729,11 @@ registerLocalAuthRoutes(app, {
 // C1/C3 (COMPANION-APP-OAUTH-SERVERSIDE-GATE §6): native_state query param is passed
 // through OAuth state for the native client authorization flow (prefix "native:").
 app.get('/auth/login', gatewayOauthBlocked, (req, res, next) => {
+  // Google returns to the API domain. Start there before setting its host-only login cookie.
+  const host = req.get('host')?.toLowerCase();
+  if (req.method === 'GET' && (host === 'knowtation-gateway.netlify.app' || host === 'knowtation-gateway.netlify.app:443')) {
+    return res.set('Cache-Control', 'no-store').redirect(302, 'https://api.knowtation.store' + req.url);
+  }
   const provider = (req.query.provider || 'google').toLowerCase();
   const invite = typeof req.query.invite === 'string' ? req.query.invite.trim() : '';
   const mcpState = typeof req.query.mcp_state === 'string' ? req.query.mcp_state.trim() : '';

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { get } from 'node:http';
 import { fork } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -64,6 +65,36 @@ async function start(t, env = {}) {
     },
   };
 }
+
+test('legacy login hands the complete query to the API before issuing a browser cookie', async (t) => {
+  const gw = await start(t, { NETLIFY: 'true', GOOGLE_CLIENT_ID: 'fixture', GOOGLE_CLIENT_SECRET: 'fixture' });
+  const legacy = 'knowtation-gateway.netlify.app';
+  const api = 'api.knowtation.store';
+  function getFrom(host, path) {
+    return new Promise((resolve, reject) => {
+      get(gw.baseUrl + path, { headers: { host } }, (res) => {
+        res.resume();
+        resolve(res);
+      }).on('error', reject);
+    });
+  }
+
+  for (const query of ['provider=google', 'provider=github&invite=a%2Bb', 'mcp_state=m%2F1', 'native_state=n%3D1',
+    'invite=scooling%3Ahttps%3A%2F%2Fexample.test%2Fauth%2Fcallback%3FreturnTo%3D%252F']) {
+    const path = '/auth/login?' + query;
+    const res = await getFrom(legacy, path);
+    assert.equal(res.statusCode, 302);
+    assert.equal(res.headers.location, 'https://' + api + path);
+    assert.equal(res.headers['set-cookie'], undefined);
+    assert.equal(res.headers['cache-control'], 'no-store');
+  }
+  for (const host of [api, 'mcp.knowtation.store']) {
+    const res = await getFrom(host, '/auth/login?provider=google');
+    assert.equal(new URL(res.headers.location).hostname, 'accounts.google.com');
+    assert.ok(res.headers['set-cookie']?.length);
+  }
+  assert.equal((await getFrom(legacy, '/api/v1/auth/providers')).statusCode, 200);
+});
 
 test('real gateway: public OAuth routers precede catch-all at listen, including delayed imports', async (t) => {
   const gw = await start(t, { GATEWAY_TEST_MODULE: 'native-oauth-provider' });
