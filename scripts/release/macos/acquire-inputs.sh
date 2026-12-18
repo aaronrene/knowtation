@@ -33,10 +33,12 @@ actual_node_sha="$(shasum -a 256 "$node_download.part" | awk '{print $1}')"
 mv "$node_download.part" "$node_download"
 mkdir -p "$output_dir/node"
 tar -xzf "$node_download" --strip-components=1 -C "$output_dir/node"
-[[ "$($output_dir/node/bin/node --version)" == "v24.21.0" ]] || {
+node_version="$(node -e 'const j=require(process.argv[1]); process.stdout.write(j.node.version)' "$lock_file")"
+npm_version="$(node -e 'const j=require(process.argv[1]); process.stdout.write(j.node.npmVersion)' "$lock_file")"
+[[ "$($output_dir/node/bin/node --version)" == "v${node_version}" ]] || {
   echo "Node runtime version mismatch" >&2; exit 1;
 }
-[[ "$($output_dir/node/bin/npm --version)" == "11.19.0" ]] || {
+[[ "$($output_dir/node/bin/npm --version)" == "$npm_version" ]] || {
   echo "bundled npm version mismatch" >&2; exit 1;
 }
 

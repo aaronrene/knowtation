@@ -9,6 +9,8 @@ This tip adds `scripts/muse-bridge-git-export.py` (SIGPIPE ignored) and wires
 
 **Signed-in Explore** · Segment selection is **DONE** on `feat/explore-segment-selection` after round-two build verification and independent review. [Phase record](#explore-segment-selection)
 
+**Node runtime pin.** Muse `main` pins CI, `.nvmrc`, `hub/Dockerfile`, and the bundled Mac runtime to Node.js **24.24.0**. This is a security pin, not a roadmap phase.
+
 **NOTE-MAP-OPEN-b LANDED** 2026-12-14 — Muse `main` `sha256:c3d33abf…` → muse-mirror [PR #329](https://github.com/aaronrene/knowtation/pull/329) `@99134840`. KD-P1 stays parked at FINDINGS. Cross-repo product order lives on Scooling (`ok -C ~/scooling next`). [Land evidence](./reviews/2026-12-14-note-map-open-b-land.md)
 
 ---

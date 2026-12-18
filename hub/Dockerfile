@@ -2,9 +2,9 @@
 # Build from repo root: docker build -f hub/Dockerfile .
 # Run with vault and data mounted; set KNOWTATION_VAULT_PATH, HUB_JWT_SECRET, OAuth env.
 #
-# Base image pinned to a specific patch version to guarantee a reproducible build.
-# Update the tag deliberately after reviewing the Node.js 20 LTS changelog.
-FROM node:20.19.0-alpine3.21
+# Base image pinned to the Node.js 24.24.0 security release (9 Dec 2026)
+# on Alpine 3.25. Update the tag only after reviewing a newer Node.js 24 release.
+FROM node:24.24.0-alpine3.25
 
 # ffmpeg: auto-transcode oversized audio for Whisper import
 RUN apk add --no-cache ffmpeg

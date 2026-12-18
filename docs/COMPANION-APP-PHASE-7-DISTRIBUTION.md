@@ -23,7 +23,7 @@ metadata are in `release/macos/release.json`.
 
 ## What is bundled
 
-The app contains the native launchers, custody helper, Node **24.21.0**, the exact npm production
+The app contains the native launchers, custody helper, Node **24.24.0**, the exact npm production
 closure from `companion/runtime/package-lock.json`, the existing Knowtation CLI and MCP source, the
 local inference worker, and the pinned `Xenova/all-MiniLM-L6-v2` ONNX model. Node, npm, model files,
 critical inference runtime files, source inclusion, architecture, and excluded packages are fixed by:
