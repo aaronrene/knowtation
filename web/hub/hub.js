@@ -4266,6 +4266,7 @@
         && !isHostedHubFromSettings()
         && hubUserMayProposeFromNote();
       globalThis.NoteMap.renderNoteMap(root, view, {
+        groupPreferenceScope: peekAccessClaims(token)?.sub,
         onChange(next) { void renderVaultMap(next); },
         onOpen(path) { openNote(path); },
         onPropose: mapProposeReady
