@@ -145,13 +145,16 @@ export const EDGE_COLORS = Object.freeze({
  * @returns {string}
  */
 export function colorForProject(project) {
-  const text = String(project || 'none');
+  return PROJECT_COLORS[nameHash(String(project || 'none')) % PROJECT_COLORS.length];
+}
+
+function nameHash(text) {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  return PROJECT_COLORS[(hash >>> 0) % PROJECT_COLORS.length];
+  return hash >>> 0;
 }
 
 /**
@@ -220,6 +223,68 @@ function colorKeyItems(nodes, projects, mode) {
   return [...items.values()].sort((a, b) => a.label.localeCompare(b.label)).map(({ label, color }) => (
     `<li class="note-map-legend-item"><span class="note-map-swatch" style="--node-color:${color}"></span><span>${escapeHtml(label)}</span></li>`
   )).join('');
+}
+
+// Use each Okabe–Ito hue before its lighter variant. Black is omitted on
+// the dark canvas. A vault keeps its assignments while filters change.
+const GROUP_PALETTE = [
+  '#0072b2', '#e69f00', '#009e73', '#cc79a7', '#f0e442', '#56b4e9', '#d55e00',
+  '#66aacf', '#f0c566', '#66c5ab', '#e0afca', '#f6ef8e', '#9ad2f2', '#e69e66',
+];
+
+// Store only numeric name fingerprints in allocation order. Swatches are
+// always supplied by GROUP_PALETTE, even if a browser preference is malformed.
+function groupAssignments(storageKey) {
+  const slots = new Map();
+  if (storageKey) {
+    try {
+      const ids = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(ids)) {
+        for (const id of ids) {
+          if (Number.isInteger(id) && id >= 0 && id <= 0xffffffff && !slots.has(id)) slots.set(id, slots.size);
+        }
+      }
+    } catch { /* Private browsing can disable storage. */ }
+  }
+  return { slots, storageKey };
+}
+
+function exploreGroups(nodes, mode, assignments = groupAssignments()) {
+  const groups = new Map();
+  const byNode = new Map();
+  for (const node of nodes) {
+    if (markKind(node) !== 'saved') continue;
+    const value = mode === 'tag' ? firstTag(node.tags) : String(node.project || '').trim();
+    let group = groups.get(value);
+    if (!group) {
+      const label = mode === 'tag' ? (value ? '#' + value : 'No tag') : (value || 'No project');
+      group = { value, label, color: UNASSIGNED_COLOR, count: 0 };
+      groups.set(value, group);
+    }
+    group.count++;
+    byNode.set(node.key, group);
+  }
+  const { slots, storageKey } = assignments;
+  const initialSize = slots.size;
+  for (const name of [...groups.keys()].sort()) {
+    if (!name) continue;
+    const id = nameHash(name);
+    if (!slots.has(id)) slots.set(id, slots.size);
+    groups.get(name).color = GROUP_PALETTE[slots.get(id) % GROUP_PALETTE.length];
+  }
+  if (storageKey && slots.size !== initialSize) {
+    try { localStorage.setItem(storageKey, JSON.stringify([...slots.keys()])); } catch { /* Keep the in-memory colors. */ }
+  }
+  return { groups, byNode };
+}
+
+function groupButtons(groups) {
+  return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label)).map(group =>
+    `<li><button type="button" data-note-group="${escapeHtml(group.value)}" aria-pressed="false">
+      <span class="note-map-swatch" style="--node-color:${group.color}" aria-hidden="true"></span>
+      ${escapeHtml(group.label)} <span class="note-map-group-count">${group.count}</span>
+    </button></li>`
+  ).join('');
 }
 
 /**
@@ -760,6 +825,8 @@ export function noteMapHtml(model, options = {}) {
     + `<text class="note-map-ring-label" x="8" y="${-150 * distance + 14}">${distance} ${distance === 1 ? 'step' : 'steps'}</text>`
   )).join('');
   const projectColors = colorsForProjects(nodes.filter((node) => markKind(node) === 'saved').map((node) => node.project));
+  const grouped = openNotes && picture.mode === 'explore'
+    ? options.groups || exploreGroups(nodes, 'project') : null;
   const shapes = nodes.map((node, index) => {
     const kind = markKind(node);
     const openable = kind === 'saved' && node.path;
@@ -775,7 +842,7 @@ export function noteMapHtml(model, options = {}) {
       kind === 'memory' ? 'note-map-memory' : '',
     ].filter(Boolean).join(' ');
     const name = escapeHtml(node.label);
-    const nodeColor = markColor(node, projectColors, 'project');
+    const nodeColor = grouped?.byNode.get(node.key)?.color || markColor(node, projectColors, 'project');
     const world = ` data-x="${Number(node.x) || 0}" data-y="${Number(node.y) || 0}" data-z="${Number(node.z) || 0}" data-r="${Number(node.r) || 12}" data-kind="${escapeHtml(kind)}" style="--node-color:${nodeColor}"`;
     const pathAttr = openable ? ` data-path="${escapeHtml(node.path)}"` : '';
     const role = openable ? 'button' : 'img';
@@ -863,7 +930,7 @@ export function noteMapHtml(model, options = {}) {
     : '';
   const connections = readingFold('Connections', connectionItems, 'note-map-list', 'No lines in this picture.', connectionScope);
   const colorKey = orbiting
-    ? `<ul class="note-map-legend" data-color-key aria-label="Circle colors">${colorKeyItems(nodes, projectColors, 'project')}</ul>`
+    ? `<ul class="note-map-legend" data-color-key aria-label="Circle colors">${grouped ? groupButtons(grouped.groups) : colorKeyItems(nodes, projectColors, 'project')}</ul>`
     : '';
   const ground = orbiting
     ? [-2, -1, 0, 1, 2].flatMap((step) => {
@@ -875,7 +942,7 @@ export function noteMapHtml(model, options = {}) {
     }).join('')
     : '';
   const symbolLegend = `<ul class="note-map-legend"><li class="note-map-legend-item note-map-size-legend"><svg class="note-map-legend-sample note-map-size-sample" viewBox="0 0 36 14" aria-hidden="true"><circle cx="8" cy="7" r="2.5"></circle><circle cx="26" cy="7" r="5.5"></circle></svg><span>${escapeHtml(picture.sizeLegend || 'Bigger means more notes point here.')}</span></li>${legend}</ul>`;
-  const colorControl = `<label>Color by <select data-control="color">
+  const colorControl = `<label>${grouped ? 'Group notes by' : 'Color by'} <select data-control="color">
         <option value="project" selected>Project</option>
         <option value="tag">Tag</option>
       </select></label>`;
@@ -921,7 +988,7 @@ export function noteMapHtml(model, options = {}) {
         <button type="button" data-zoom="fit">Fit</button>
       </div>
     </div>
-    ${openNotes && orbiting ? `<section class="note-map-key" aria-label="Color key"><div class="note-map-key-heading"><strong>Color key</strong>${colorControl}</div>${colorKey}</section>` : ''}
+    ${openNotes && orbiting ? `<section class="note-map-key" aria-labelledby="map-groups-${idSuffix}"><div class="note-map-key-heading"><strong id="map-groups-${idSuffix}" data-group-heading>Projects on this map</strong>${colorControl}</div>${colorKey}<button type="button" data-clear-group hidden>Show all</button><span class="sr-only" role="status" data-group-status></span></section>` : ''}
     <div class="note-map-body">
     <div class="note-map-copy">
     ${primaryOpen}
@@ -959,11 +1026,12 @@ export function noteMapHtml(model, options = {}) {
           ${shapes}
         </g>
       </svg>
+      ${grouped ? '<output class="note-map-group-detail" aria-live="polite"></output>' : ''}
       <p class="note-map-move-hint">${hint}</p>
     </div>
     </div>
     ${openNotes ? '' : colorKey}
-    ${openNotes ? `<details class="note-map-guide"><summary>Map symbols</summary>${symbolLegend}</details>` : symbolLegend}
+    ${openNotes ? `<details class="note-map-guide"><summary>Lines and circle sizes</summary>${symbolLegend}</details>` : symbolLegend}
     ${changes}
   </div>`;
 }
@@ -1003,11 +1071,23 @@ export function renderNoteMap(container, model, handlers = {}) {
   const sameVault = previous && previous.dataset.vault === String(model.vaultId || '');
   const keepFiltersOpen = sameVault && container.querySelector('.note-map-filters')?.open;
   const keepTagColors = sameVault && container.querySelector('[data-control="color"]')?.value === 'tag';
+  const priorGroup = sameVault ? container.querySelector('[data-note-group][aria-pressed="true"]')?.dataset.noteGroup : null;
+  const interactive = typeof handlers.onOpen === 'function' && model.mode === 'explore';
+  const scope = handlers.groupPreferenceScope;
+  const cache = container._noteGroupColors;
+  if (interactive && (!cache || cache.vault !== model.vaultId || cache.scope !== scope)) {
+    const prefix = scope ? 'knowtation.map.colors.v1.' + nameHash(JSON.stringify([scope, model.vaultId])) : '';
+    container._noteGroupColors = {
+      scope, vault: model.vaultId, project: groupAssignments(prefix && prefix + '.project'), tag: groupAssignments(prefix && prefix + '.tag'),
+    };
+  }
+  const initialGroups = interactive ? exploreGroups(model.nodes || [], 'project', container._noteGroupColors.project) : null;
   const picture = claimPicture(container);
   const reduced = handlers.reducedMotion === true || (
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   container.innerHTML = noteMapHtml(model, {
+    groups: initialGroups,
     reducedMotion: reduced,
     openNotes: typeof handlers.onOpen === 'function',
     proposeNotes: typeof handlers.onPropose === 'function',
@@ -1023,6 +1103,71 @@ export function renderNoteMap(container, model, handlers = {}) {
 
   const labels = new Map([...container.querySelectorAll('[data-label-for]')].map((label) => [label.dataset.labelFor, label]));
 
+  const groupLegend = root.querySelector('.note-map-key');
+  const groupDetail = root.querySelector('.note-map-group-detail');
+  const modelByKey = new Map((groupLegend ? model.nodes || [] : []).map(node => [node.key, node]));
+  let grouping;
+  let groupMode;
+  let selectedGroup = null;
+
+  function describeGroup(key) {
+    if (!groupDetail) return;
+    const group = grouping?.byNode.get(key);
+    const label = modelByKey.get(key)?.label;
+    const text = group ? `${label} · ${groupMode === 'tag' ? 'Tag' : 'Project'}: ${group.label}` : '';
+    if (groupDetail.textContent !== text) groupDetail.textContent = text;
+  }
+
+  function selectGroup(value) {
+    selectedGroup = grouping.groups.get(value) || null;
+    groupLegend.querySelectorAll('[data-note-group]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.noteGroup === selectedGroup?.value));
+    });
+    for (const node of order) {
+      const matches = Boolean(selectedGroup && grouping.byNode.get(node.dataset.key) === selectedGroup);
+      const dimmed = Boolean(selectedGroup && !matches);
+      node.classList.toggle('group-match', matches);
+      node.classList.toggle('group-muted', dimmed);
+      labels.get(node.dataset.key)?.classList.toggle('group-muted', dimmed);
+    }
+    groupLegend.querySelector('[data-clear-group]').hidden = !selectedGroup;
+    groupLegend.querySelector('[data-group-status]').textContent = selectedGroup
+      ? `${selectedGroup.label}, ${selectedGroup.count} ${selectedGroup.count === 1 ? 'note' : 'notes'} highlighted`
+      : 'Showing all groups';
+  }
+
+  function setGrouping(mode, value) {
+    groupMode = mode;
+    grouping = mode === 'project' ? initialGroups : exploreGroups(model.nodes || [], mode, container._noteGroupColors.tag);
+    const heading = mode === 'tag' ? 'Tags on this map' : 'Projects on this map';
+    groupLegend.querySelector('[data-group-heading]').textContent = heading;
+    const key = groupLegend.querySelector('[data-color-key]');
+    key.setAttribute('aria-label', heading);
+    key.innerHTML = groupButtons(grouping.groups);
+    for (const node of order) {
+      const group = grouping.byNode.get(node.dataset.key);
+      if (!group) continue;
+      node.style.setProperty('--node-color', group.color);
+      node.setAttribute('aria-label', `${modelByKey.get(node.dataset.key).label}, ${mode === 'tag' ? 'tag' : 'project'}: ${group.label}`);
+    }
+    selectGroup(value);
+    describeGroup(null);
+  }
+
+  if (groupLegend) {
+    groupLegend.addEventListener('click', event => {
+      const button = event.target.closest('[data-note-group], [data-clear-group]');
+      if (!button) return;
+      const value = button.dataset.noteGroup;
+      if (button.hasAttribute('data-clear-group')) {
+        groupLegend.querySelector('[aria-pressed="true"]')?.focus();
+      }
+      selectGroup(selectedGroup?.value === value ? null : value);
+    });
+    stage.addEventListener('focus', () => describeGroup(order[index]?.dataset.key));
+    stage.addEventListener('blur', () => describeGroup(null));
+  }
+
   function mark() {
     order.forEach((node, i) => {
       const selected = i === index;
@@ -1036,6 +1181,7 @@ export function renderNoteMap(container, model, handlers = {}) {
 
   const lines = [...container.querySelectorAll('.note-map-line')];
   function paintHover(key, row = null, segment = null) {
+    describeGroup(key);
     const endpoints = new Set();
     const sentences = [];
     const active = Boolean(row || segment || key);
@@ -1213,6 +1359,7 @@ export function renderNoteMap(container, model, handlers = {}) {
     }
     index = nextSelectionIndex(order.length, index, event.key);
     mark();
+    describeGroup(order[index]?.dataset.key);
   });
 
   let introFrame = 0;
@@ -1625,12 +1772,13 @@ export function renderNoteMap(container, model, handlers = {}) {
   }
   const colorControl = container.querySelector('[data-control="color"]');
   if (colorControl) {
-    if (keepTagColors) {
-      colorControl.value = 'tag';
-      recolorNotes(container, model, 'tag');
-    }
+    if (keepTagColors) colorControl.value = 'tag';
+    if (groupLegend) setGrouping(keepTagColors ? 'tag' : 'project', priorGroup);
+    else if (keepTagColors) recolorNotes(container, model, 'tag');
     colorControl.addEventListener('change', () => {
-      recolorNotes(container, model, colorControl.value === 'tag' ? 'tag' : 'project');
+      const mode = colorControl.value === 'tag' ? 'tag' : 'project';
+      if (groupLegend) setGrouping(mode, null);
+      else recolorNotes(container, model, mode);
     });
   }
   container.querySelectorAll('[data-hops]').forEach((button) => {

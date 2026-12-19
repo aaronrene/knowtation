@@ -105,8 +105,8 @@ describe('Hub UI SectionSource runtime', () => {
     assert.match(js, /sectionBtn\.textContent = 'Sections'/);
     assert.match(js, /sectionBtn\.setAttribute\('aria-expanded', 'false'\)/);
     assert.match(js, /data-section-source-panel/);
-    assert.match(html, /hub\.js\?v=20261218-map-landing/);
-    assert.match(html, /hub\.css\?v=20261218-map-landing/);
+    assert.match(html, /hub\.js\?v=20261219-group-legend/);
+    assert.match(html, /hub\.css\?v=20261219-group-legend/);
     assert.match(css, /\.section-source-panel\b/);
     assert.match(css, /\.section-source-list\b/);
   });
