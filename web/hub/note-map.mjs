@@ -434,7 +434,7 @@ export function createMapRequestGate() {
       vault = String(nextVault || '');
       serial += 1;
       const previous = request || {};
-      const base = switched ? { hops: '1', mode: 'neighborhood', motion: 'still' } : { ...previous };
+      const base = switched ? { hops: '1', mode: 'explore', motion: 'still' } : { ...previous };
       const merged = { ...base, ...(patch || {}) };
       const patchNames = patch && typeof patch === 'object' ? patch : {};
       const rootChanged = !switched
@@ -874,28 +874,30 @@ export function noteMapHtml(model, options = {}) {
       ];
     }).join('')
     : '';
+  const symbolLegend = `<ul class="note-map-legend"><li class="note-map-legend-item note-map-size-legend"><svg class="note-map-legend-sample note-map-size-sample" viewBox="0 0 36 14" aria-hidden="true"><circle cx="8" cy="7" r="2.5"></circle><circle cx="26" cy="7" r="5.5"></circle></svg><span>${escapeHtml(picture.sizeLegend || 'Bigger means more notes point here.')}</span></li>${legend}</ul>`;
+  const colorControl = `<label>Color by <select data-control="color">
+        <option value="project" selected>Project</option>
+        <option value="tag">Tag</option>
+      </select></label>`;
   const hint = orbiting ? 'Drag to turn. Scroll to zoom. Shift-drag to slide.' : 'Drag to move. Scroll to zoom.';
   const box = orbiting ? '0 0 1000 640' : viewBox(nodes);
   return `<div class="note-map${picture.wide ? ' note-map-wide' : ''}${moving ? ' is-recentering' : ''}" data-mode="${escapeHtml(picture.mode || 'neighborhood')}" data-vault="${escapeHtml(picture.vaultId || '')}">
     ${expandedInputs}
     <div class="note-map-controls">
-      <label>Note <select data-control="focus">${focusOptions}</select></label>
-      <div class="note-map-hops" role="group" aria-label="How many hops">
-        <button type="button" data-hops="1"${picture.hops === 2 ? '' : ' aria-pressed="true"'}>One hop</button>
-        <button type="button" data-hops="2"${picture.hops === 2 ? ' aria-pressed="true"' : ''}>Two hops</button>
-      </div>
-      <div class="note-map-zoom" role="group" aria-label="Zoom and position">
-        <button type="button" data-zoom="in">Zoom in</button>
-        <button type="button" data-zoom="out">Zoom out</button>
-        <button type="button" data-zoom="fit">Fit</button>
-      </div>
-      <label>Picture <select data-control="mode">
+      <label>View <select data-control="mode">
         <option value="neighborhood"${picture.mode === 'neighborhood' ? ' selected' : ''}>Neighborhood</option>
         <option value="explore"${picture.mode === 'explore' ? ' selected' : ''}>Explore</option>
         <option value="atlas"${picture.mode === 'atlas' ? ' selected' : ''}>Project atlas</option>
         <option value="thread"${picture.mode === 'thread' ? ' selected' : ''}>Causal thread</option>
         <option value="path"${picture.mode === 'path' ? ' selected' : ''}>Path</option>
       </select></label>
+      <label>Note <select data-control="focus">${focusOptions}</select></label>
+      <label class="note-map-path-field">To <select data-control="pathTo">${pathOptions}</select></label>
+      <div class="note-map-hops" role="group" aria-label="How many hops">
+        <button type="button" data-hops="1"${picture.hops === 2 ? '' : ' aria-pressed="true"'}>One hop</button>
+        <button type="button" data-hops="2"${picture.hops === 2 ? ' aria-pressed="true"' : ''}>Two hops</button>
+      </div>
+      ${openNotes ? '<details class="note-map-filters"><summary>Filters</summary><div class="note-map-filter-fields">' : ''}
       <label class="note-map-atlas-field">Project <input data-control="project" type="text" value="${escapeHtml(picture.project || '')}"></label>
       <label class="note-map-atlas-field">Folder <input data-control="folder" type="text" value="${escapeHtml(picture.folder || '')}"></label>
       <label>Filter <select data-control="filter">
@@ -909,14 +911,17 @@ export function noteMapHtml(model, options = {}) {
         ${filterOption('unlinked', 'Notes nothing links to')}
       </select></label>
       <label>Tag <input data-control="tag" type="text" value="${escapeHtml(picture.filters?.tag || '')}"></label>
-      <label>Color <select data-control="color">
-        <option value="project" selected>Project</option>
-        <option value="tag">Color by tag</option>
-      </select></label>
       <label><input data-control="showTags" type="checkbox"${picture.filters?.showTags ? ' checked' : ''}> Show tags</label>
       <label><input data-control="showFiles" type="checkbox"${picture.filters?.showFiles ? ' checked' : ''}> Show files</label>
-      <label class="note-map-path-field">To <select data-control="pathTo">${pathOptions}</select></label>
+      ${openNotes ? '</div></details>' : ''}
+      ${openNotes && orbiting ? '' : colorControl}
+      <div class="note-map-zoom" role="group" aria-label="Zoom and position">
+        <button type="button" data-zoom="in">Zoom in</button>
+        <button type="button" data-zoom="out">Zoom out</button>
+        <button type="button" data-zoom="fit">Fit</button>
+      </div>
     </div>
+    ${openNotes && orbiting ? `<section class="note-map-key" aria-label="Color key"><div class="note-map-key-heading"><strong>Color key</strong>${colorControl}</div>${colorKey}</section>` : ''}
     <div class="note-map-body">
     <div class="note-map-copy">
     ${primaryOpen}
@@ -957,8 +962,8 @@ export function noteMapHtml(model, options = {}) {
       <p class="note-map-move-hint">${hint}</p>
     </div>
     </div>
-    ${colorKey}
-    <ul class="note-map-legend"><li class="note-map-legend-item note-map-size-legend"><svg class="note-map-legend-sample note-map-size-sample" viewBox="0 0 36 14" aria-hidden="true"><circle cx="8" cy="7" r="2.5"></circle><circle cx="26" cy="7" r="5.5"></circle></svg><span>${escapeHtml(picture.sizeLegend || 'Bigger means more notes point here.')}</span></li>${legend}</ul>
+    ${openNotes ? '' : colorKey}
+    ${openNotes ? `<details class="note-map-guide"><summary>Map symbols</summary>${symbolLegend}</details>` : symbolLegend}
     ${changes}
   </div>`;
 }
@@ -994,6 +999,10 @@ export function claimPicture(container) {
 export function renderNoteMap(container, model, handlers = {}) {
   if (!container) return;
   const replacing = typeof container._noteMapDispose === 'function';
+  const previous = container.querySelector('.note-map');
+  const sameVault = previous && previous.dataset.vault === String(model.vaultId || '');
+  const keepFiltersOpen = sameVault && container.querySelector('.note-map-filters')?.open;
+  const keepTagColors = sameVault && container.querySelector('[data-control="color"]')?.value === 'tag';
   const picture = claimPicture(container);
   const reduced = handlers.reducedMotion === true || (
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1006,6 +1015,7 @@ export function renderNoteMap(container, model, handlers = {}) {
   const root = container.querySelector('.note-map');
   const stage = container.querySelector('.note-map-stage');
   if (!root || !stage) return;
+  if (keepFiltersOpen && root.querySelector('.note-map-filters')) root.querySelector('.note-map-filters').open = true;
   const order = [...container.querySelectorAll('.note-map-node')];
   let index = Math.max(0, order.findIndex((node) => node.dataset.path === model.focus));
 
@@ -1615,6 +1625,10 @@ export function renderNoteMap(container, model, handlers = {}) {
   }
   const colorControl = container.querySelector('[data-control="color"]');
   if (colorControl) {
+    if (keepTagColors) {
+      colorControl.value = 'tag';
+      recolorNotes(container, model, 'tag');
+    }
     colorControl.addEventListener('change', () => {
       recolorNotes(container, model, colorControl.value === 'tag' ? 'tag' : 'project');
     });

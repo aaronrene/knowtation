@@ -276,6 +276,8 @@
   function syncModeToolbars(activeTab) {
     const name = activeTab || getActiveHubMainTab();
     const view = getActiveNotesView();
+    const showingMap = name === 'notes' && view === 'map';
+    document.querySelector('.hub-workspace')?.classList.toggle('showing-map', showingMap);
     const SI = hubShellIa();
     const chrome =
       SI && typeof SI.hubChromeVisibility === 'function'
@@ -287,7 +289,7 @@
             insights: name === 'notes' && view === 'graph',
           };
     const searchSec = el('hub-search-section') || document.querySelector('.search-section');
-    if (searchSec) searchSec.classList.toggle('hidden', !chrome.noteSearch);
+    if (searchSec) searchSec.classList.toggle('hidden', !chrome.noteSearch || showingMap);
     if (browseToolbar) browseToolbar.classList.toggle('hidden', !chrome.browseToolbar);
     setProposalFiltersBarVisible(chrome.proposalFilters);
     if (chrome.noteSearch) syncVaultAdvancedFiltersOpen();
@@ -1317,7 +1319,7 @@
     }
     select.onchange = () => {
       setCurrentVaultId(select.value);
-      mapRequest = { hops: '1', mode: 'neighborhood', motion: 'still' };
+      mapRequest = { hops: '1', mode: 'explore', motion: 'still' };
       loadFacets();
       loadNotes();
       loadProposals();
@@ -2047,7 +2049,8 @@
         applySettingsPayloadToHubChrome(settingsPayload);
       } catch (_) {}
       syncHubListSortUI('notes');
-      syncModeToolbars('notes');
+      syncModeToolbars(getActiveHubMainTab());
+      if (getActiveNotesView() === 'map') void renderVaultMap();
       refreshNewProposalTabVisibility();
       loadFacets();
       loadNotes();
@@ -4117,7 +4120,7 @@
     updateEmptyVaultStripVisibility();
   });
 
-  let mapRequest = { hops: '1', mode: 'neighborhood', motion: 'still' };
+  let mapRequest = { hops: '1', mode: 'explore', motion: 'still' };
   const mapGate = globalThis.NoteMap && globalThis.NoteMap.createMapRequestGate
     ? globalThis.NoteMap.createMapRequestGate()
     : { start(vault, request, patch) { return { serial: 1, vault, request: { ...request, ...(patch || {}) } }; }, accept() { return true; } };
@@ -4225,11 +4228,15 @@
 
   async function renderVaultMap(patch) {
     const root = el('notes-view-map');
-    if (!root || !globalThis.NoteMap) return;
+    if (!root) return;
+    if (!globalThis.NoteMap) {
+      root.textContent = 'The map could not load. Reload the Hub or choose List to browse your notes.';
+      return;
+    }
     const ticket = mapGate.start(getCurrentVaultId(), mapRequest, patch || {});
     mapRequest = ticket.request;
     if (!ticket.switched && !mapRequest.focus && currentNotePathForCopy) mapRequest.focus = currentNotePathForCopy;
-    if (!mapRequest.mode) mapRequest.mode = 'neighborhood';
+    if (!mapRequest.mode) mapRequest.mode = 'explore';
     if (!mapRequest.hops) mapRequest.hops = '1';
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(mapRequest)) {
@@ -4292,11 +4299,18 @@
       const openPath = typeof currentNotePathForCopy === 'string' ? currentNotePathForCopy.trim() : '';
       void renderVaultMap(openPath
         ? { focus: openPath, mode: 'neighborhood', hops: '1', motion: 'recenter', expand: [] }
-        : { focus: '', mode: 'neighborhood', hops: '1', expand: [] });
+        : { focus: '', mode: 'explore', hops: '1', expand: [] });
     }
     syncHubRailChrome(getActiveHubMainTab());
     syncModeToolbars(getActiveHubMainTab());
   }
+
+  function searchFromMap() {
+    switchNotesView('list');
+    searchQuery.focus();
+  }
+
+  el('map-search-vault').onclick = searchFromMap;
 
   document.querySelectorAll('.view-tab').forEach((t) => {
     t.onclick = () => switchNotesView(t.dataset.view);
@@ -11383,6 +11397,11 @@
     if (inInput && e.key !== 'Escape') return;
     const searchSec = el('hub-search-section') || document.querySelector('.search-section');
     const noteSearchVisible = searchSec && !searchSec.classList.contains('hidden');
+    if (e.key === '/' && getActiveHubMainTab() === 'notes' && getActiveNotesView() === 'map') {
+      searchFromMap();
+      e.preventDefault();
+      return;
+    }
     if (e.key === '/' && noteSearchVisible) {
       searchQuery.focus();
       e.preventDefault();

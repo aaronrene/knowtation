@@ -3864,3 +3864,132 @@ ul.onboarding-import-cards li {
 .note-map.is-recentering .note-map-label {
   transition: cx 280ms ease, cy 280ms ease, x 280ms ease, y 280ms ease, x1 280ms ease, y1 280ms ease, x2 280ms ease, y2 280ms ease;
 }
+
+/* The signed-in map uses the space between the Hub header and the viewport edge. */
+.showing-map {
+  height: calc(100dvh - var(--hub-header-offset, 4.75rem));
+}
+.showing-map :is(.presets-row, .browse-key-wrap, #filter-chips, .hub-workspace-toolbar, .hub-needs-you-banner) {
+  display: none;
+}
+#map-search-vault { margin-inline-start: auto; }
+.hub-workspace:not(.showing-map) #map-search-vault { display: none; }
+.showing-map .browse-toolbar { padding: .5rem 1rem; }
+.showing-map #tab-notes {
+  flex: 1;
+  min-height: 0;
+  padding: .75rem 1rem;
+}
+#notes-view-map, #notes-view-map .note-map { height: 100%; }
+#notes-view-map .note-map {
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+#notes-view-map .note-map-controls { align-items: center; gap: .5rem 1rem; }
+#notes-view-map .note-map-controls label,
+.note-map-key-heading label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .8rem;
+  color: var(--muted);
+}
+#notes-view-map select,
+#notes-view-map .note-map-controls input[type="text"] {
+  min-width: 0;
+  max-width: 100%;
+  color-scheme: dark;
+  font: inherit;
+  font-size: .85rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  padding: .35rem .5rem;
+}
+[data-theme="light"] #notes-view-map select { color-scheme: light; }
+#notes-view-map :is([data-control="focus"], [data-control="pathTo"]) { width: clamp(8rem, 17vw, 18rem); }
+#notes-view-map .note-map:not([data-mode="path"]) .note-map-path-field,
+#notes-view-map .note-map[data-mode="explore"] .note-map-hops { display: none; }
+#notes-view-map .note-map-zoom { margin-inline-start: auto; }
+.note-map-filters { position: relative; }
+.note-map-filters summary, .note-map-guide summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 600;
+  padding: .4rem;
+}
+.note-map-filter-fields {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  inset-inline-start: 0;
+  display: grid;
+  gap: .55rem;
+  width: 17rem;
+  padding: .85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  box-shadow: 0 .5rem 1.5rem #0005;
+}
+#notes-view-map .note-map-filter-fields label { justify-content: space-between; }
+#notes-view-map .note-map-filter-fields :is(select, input[type="text"]) { width: 65%; }
+#notes-view-map .note-map-filter-fields label:has(input[type="checkbox"]) { justify-content: start; }
+.note-map-key {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: .5rem .75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+}
+.note-map-key-heading { flex: none; display: grid; gap: .15rem; }
+.note-map-key-heading strong { font-size: .9rem; }
+.note-map-key [data-color-key] {
+  max-height: 5rem;
+  overflow: auto;
+  gap: .25rem .85rem;
+  padding-inline-start: .85rem;
+  border-inline-start: 1px solid var(--border);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.note-map-key .note-map-swatch { flex: none; width: .6rem; height: .6rem; }
+#notes-view-map .note-map-body {
+  flex: 1;
+  min-height: 12rem;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 25%);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "stage reading";
+}
+#notes-view-map .note-map-stage { grid-area: stage; height: 100%; }
+#notes-view-map .note-map-copy {
+  grid-area: reading;
+  min-width: 0;
+  max-height: 100%;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+#notes-view-map .note-map-open { max-width: 100%; overflow-wrap: anywhere; }
+.note-map-guide .note-map-legend { max-height: 6rem; overflow: auto; font-size: .8rem; }
+
+@media (max-width: 768px) {
+  .showing-map { height: calc(100dvh - var(--hub-header-offset, 4.75rem) - 4.25rem); flex: none; }
+  .showing-map #tab-notes { padding: .5rem .75rem; }
+  #notes-view-map .note-map-controls { position: relative; gap: .4rem; }
+  #notes-view-map .note-map-controls label { max-width: 100%; }
+  .note-map-filters { position: static; }
+  .note-map-filter-fields { width: min(18rem, 100%); }
+  .note-map-key { gap: .5rem; padding: .4rem .5rem; }
+  .note-map-key [data-color-key] { padding-inline-start: .5rem; }
+  #notes-view-map .note-map-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(10rem, 1fr) auto;
+    grid-template-areas: "stage" "reading";
+  }
+  #notes-view-map .note-map-copy { max-height: 5.5rem; }
+}
