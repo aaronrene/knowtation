@@ -1205,7 +1205,7 @@ describe('note map unit', () => {
     const switched = gate.start('vault-b', hopped.request, { expand: ['b.md'] });
     assert.equal(switched.switched, true);
     assert.equal(Object.hasOwn(switched.request, 'expand'), false);
-    assert.equal(switched.request.mode, 'neighborhood');
+    assert.equal(switched.request.mode, 'explore');
   });
 
   it('keeps propose apart from selection and matches Mermaid to the ordered rows', () => {
@@ -2520,7 +2520,7 @@ describe('note map stress', () => {
     const third = gate.start('vault-b', second.request, {});
     assert.equal(third.switched, true);
     assert.equal(third.request.focus, undefined);
-    assert.equal(third.request.mode, 'neighborhood');
+    assert.equal(third.request.mode, 'explore');
     assert.equal(third.request.hops, '1');
     assert.equal(gate.accept(second), false);
     assert.equal(gate.accept(third), true);
